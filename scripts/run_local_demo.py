@@ -18,6 +18,9 @@ import mimetypes
 from pathlib import Path
 from datetime import datetime
 
+sys.path.insert(0, str(Path(__file__).parent))
+from cloudmart_sync import inject_head_sync, inject_before_body_end
+
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 PORT      = 8443
 NODE_NAME = "main"
@@ -135,8 +138,8 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
   <span style="font-size:18px;">🔥</span>
   <span id="cm-lb-text">🚨 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY</b> — Vui lòng chuyển sang đường link dự phòng bên cạnh:</span>
   <div style="display:flex;flex-wrap:wrap;gap:8px;">
-    <a class="cm-backup-link" id="cm-backup-1" href="https://localhost:9443/">🔵 Dự phòng 1 (https://localhost:9443)</a>
-    <a class="cm-backup-link" id="cm-backup-2" href="https://localhost:9444/">🟣 Dự phòng 2 (https://localhost:9444)</a>
+    <a class="cm-backup-link" id="cm-backup-1" href="https://localhost:9443/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:9443');">🔵 Dự phòng 1 (https://localhost:9443)</a>
+    <a class="cm-backup-link" id="cm-backup-2" href="https://localhost:9444/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:9444');">🟣 Dự phòng 2 (https://localhost:9444)</a>
   </div>
   <button class="cm-close" onclick="document.getElementById('cm-lb-banner').style.display='none'">×</button>
 </div>
@@ -184,8 +187,8 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
 })();
 </script>
 """
-        idx = html.lower().rfind('</body>')
-        return (html[:idx] + widget + html[idx:]).encode('utf-8')
+        html = inject_head_sync(html)
+        return inject_before_body_end(html, widget).encode('utf-8')
 
     def _send_lb_stats_proxy(self):
         ctx = ssl.create_default_context()

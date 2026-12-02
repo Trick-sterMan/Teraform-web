@@ -37,6 +37,9 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from datetime import datetime
 
+sys.path.insert(0, str(Path(__file__).parent))
+from cloudmart_sync import inject_head_sync, inject_before_body_end
+
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 LB_PORT      = 7443   # Load Balancer — điểm vào duy nhất
 NODE2_PORT   = 9443   # Web Support 1 (script này)
@@ -375,6 +378,7 @@ def make_node_handler(node_name, node_port):
                 try:
                     html = data.decode('utf-8')
                     if '</body>' in html.lower():
+                        html = inject_head_sync(html)
                         backup_badge = (
                             f'<div style="position:fixed;bottom:16px;left:16px;z-index:999998;'
                             f'background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;'
@@ -382,10 +386,11 @@ def make_node_handler(node_name, node_port):
                             f'font-size:12px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,0.3);'
                             f'border:1px solid rgba(96,165,250,0.5);">'
                             f'🔵 Đang truy cập Link Dự Phòng: <b>{self._name}</b> (port {self._port})'
-                            f' • <a href="https://localhost:{LB_PORT}/" style="color:#93c5fd;text-decoration:underline;">Về Load Balancer</a></div>'
+                            f' • <a id="cm-return-lb" href="https://localhost:{LB_PORT}/" '
+                            f'onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl(\'https://localhost:{LB_PORT}\');" '
+                            f'style="color:#93c5fd;text-decoration:underline;">Về Load Balancer</a></div>'
                         )
-                        idx = html.lower().rfind('</body>')
-                        data = (html[:idx] + backup_badge + html[idx:]).encode('utf-8')
+                        data = inject_before_body_end(html, backup_badge).encode('utf-8')
                 except Exception:
                     pass
             self.send_response(200)
@@ -514,8 +519,8 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
   <span style="font-size:18px;">🔥</span>
   <span id="cm-lb-text">{init_msg}</span>
   <div id="cm-lb-links">
-    <a class="cm-backup-link" id="cm-backup-1" href="https://localhost:{NODE2_PORT}/">🔵 Dự phòng 1 (https://localhost:{NODE2_PORT})</a>
-    <a class="cm-backup-link" id="cm-backup-2" href="https://localhost:{NODE3_PORT}/">🟣 Dự phòng 2 (https://localhost:{NODE3_PORT})</a>
+    <a class="cm-backup-link" id="cm-backup-1" href="https://localhost:{NODE2_PORT}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{NODE2_PORT}');">🔵 Dự phòng 1 (https://localhost:{NODE2_PORT})</a>
+    <a class="cm-backup-link" id="cm-backup-2" href="https://localhost:{NODE3_PORT}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{NODE3_PORT}');">🟣 Dự phòng 2 (https://localhost:{NODE3_PORT})</a>
   </div>
   <button class="cm-close" onclick="document.getElementById('cm-lb-banner').style.display='none'">×</button>
 </div>
@@ -566,8 +571,8 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
 }})();
 </script>
 """
-        idx = html.lower().rfind('</body>')
-        new_html = html[:idx] + widget + html[idx:]
+        html = inject_head_sync(html)
+        new_html = inject_before_body_end(html, widget)
         return new_html.encode('utf-8')
 
     def _send_overload_503(self):

@@ -1920,6 +1920,23 @@
             }
         }, 1000);
 
+        document.addEventListener('DOMContentLoaded', function() {
+            try {
+                var raw = localStorage.getItem('cloudmart_cart');
+                var cleared = localStorage.getItem('cloudmart_cart_user_cleared') === 'true';
+                var qty = 0;
+                if (raw !== null) {
+                    var arr = JSON.parse(raw) || [];
+                    qty = arr.reduce(function(acc, it) { return acc + (it.qty || 1); }, 0);
+                } else if (!cleared) {
+                    qty = 0;
+                }
+                document.querySelectorAll('.cart-badge').forEach(function(b) {
+                    b.innerText = qty;
+                });
+            } catch (e) {}
+        });
+
     </script>
     <!-- Real-time Purchase Social Proof Toast -->
     <div class="live-sales-toast" id="liveSalesToast">
