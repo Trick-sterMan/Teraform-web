@@ -19,7 +19,7 @@ from pathlib import Path
 from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent))
-from cloudmart_sync import inject_head_sync, inject_before_body_end, build_overload_widget
+from cloudmart_sync import inject_head_sync, inject_before_body_end, build_overload_widget, handle_state_request
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 PORT      = 8443
@@ -151,8 +151,12 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path.rstrip('/') == '/lb-stats':
+        path_only = self.path.split('?')[0].rstrip('/')
+        if path_only == '/lb-stats':
             self._send_lb_stats_proxy()
+            return
+        if path_only == '/api/shared-state':
+            handle_state_request(self, 'GET')
             return
         fp = self._resolve()
         if fp.is_dir():
@@ -161,6 +165,12 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
             self.send_error(404, f"Not found: {self.path}")
             return
         self._send_file(fp)
+
+    def do_POST(self):
+        if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
+            handle_state_request(self, 'POST')
+            return
+        self.send_error(404)
 
     def do_HEAD(self):
         """Health-check endpoint cho HA Entry"""

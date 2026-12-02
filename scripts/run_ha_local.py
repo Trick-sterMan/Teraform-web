@@ -43,6 +43,7 @@ from cloudmart_sync import (
     inject_before_body_end,
     build_overload_widget,
     build_backup_badge,
+    handle_state_request,
 )
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
@@ -367,6 +368,9 @@ def make_node_handler(node_name, node_port):
         _port = node_port
 
         def do_GET(self):
+            if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
+                handle_state_request(self, 'GET')
+                return
             fp = resolve_path(self.path)
             if fp.is_dir():
                 fp = fp / "index.html"
@@ -402,6 +406,12 @@ def make_node_handler(node_name, node_port):
             self.end_headers()
             self.wfile.write(data)
 
+        def do_POST(self):
+            if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
+                handle_state_request(self, 'POST')
+                return
+            self.send_error(404)
+
         def do_HEAD(self):
             self.send_response(200)
             self.send_header('X-Served-By', self._name)
@@ -420,11 +430,21 @@ def make_node_handler(node_name, node_port):
 class LBHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
-        # Endpoint stats
-        if self.path.rstrip('/') == '/lb-stats':
+        # Endpoint stats & shared cart sync
+        path_only = self.path.split('?')[0].rstrip('/')
+        if path_only == '/lb-stats':
             self._send_stats()
             return
+        if path_only == '/api/shared-state':
+            handle_state_request(self, 'GET')
+            return
         self._proxy()
+
+    def do_POST(self):
+        if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
+            handle_state_request(self, 'POST')
+            return
+        self.send_error(404)
 
     def do_HEAD(self):
         self._proxy()
