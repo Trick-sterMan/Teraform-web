@@ -38,7 +38,12 @@ from pathlib import Path
 from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent))
-from cloudmart_sync import inject_head_sync, inject_before_body_end
+from cloudmart_sync import (
+    inject_head_sync,
+    inject_before_body_end,
+    build_overload_widget,
+    build_backup_badge,
+)
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 LB_PORT      = 7443   # Load Balancer — điểm vào duy nhất
@@ -379,16 +384,10 @@ def make_node_handler(node_name, node_port):
                     html = data.decode('utf-8')
                     if '</body>' in html.lower():
                         html = inject_head_sync(html)
-                        backup_badge = (
-                            f'<div style="position:fixed;bottom:16px;left:16px;z-index:999998;'
-                            f'background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;'
-                            f'padding:8px 14px;border-radius:999px;font-family:-apple-system,sans-serif;'
-                            f'font-size:12px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,0.3);'
-                            f'border:1px solid rgba(96,165,250,0.5);">'
-                            f'🔵 Đang truy cập Link Dự Phòng: <b>{self._name}</b> (port {self._port})'
-                            f' • <a id="cm-return-lb" href="https://localhost:{LB_PORT}/" '
-                            f'onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl(\'https://localhost:{LB_PORT}\');" '
-                            f'style="color:#93c5fd;text-decoration:underline;">Về Load Balancer</a></div>'
+                        peer_port = NODE3_PORT if self._port == NODE2_PORT else NODE2_PORT
+                        peer_label = "Cổng Hỗ Trợ 2" if self._port == NODE2_PORT else "Cổng Hỗ Trợ 1"
+                        backup_badge = build_backup_badge(
+                            self._name, self._port, LB_PORT, peer_port, peer_label
                         )
                         data = inject_before_body_end(html, backup_badge).encode('utf-8')
                 except Exception:
@@ -451,126 +450,18 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
         if '</body>' not in html.lower():
             return body_bytes
 
-        node_name = node['name']
-        node_port = node['port']
-        show_banner = is_overflow or is_overloaded
-        init_display = 'flex' if show_banner else 'none'
-        if is_overflow:
-            init_msg = (
-                f"🔥 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY ({main_cnt}/{MAIN_MAX_USERS} người)</b> — "
-                f"Bạn đã được tự động chuyển sang <b>{node_name}</b> (port {node_port}). Hoặc chọn nhanh link dự phòng:"
-            )
-        elif is_overloaded:
-            init_msg = (
-                f"🚨 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY ({main_cnt}/{MAIN_MAX_USERS} người)</b> — "
-                f"Vui lòng chuyển sang đường link dự phòng bên dưới để truy cập nhanh hơn:"
-            )
-        else:
-            init_msg = ""
-
-        widget = f"""
-<!-- CloudMart Load Balancer Overload Notification -->
-<style>
-  #cm-lb-banner {{
-    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-    z-index: 999999; display: {init_display}; flex-wrap: wrap; align-items: center; gap: 10px;
-    background: linear-gradient(135deg, #dc2626, #ea580c);
-    color: #fff; padding: 12px 18px; border-radius: 14px;
-    box-shadow: 0 12px 32px rgba(220, 38, 38, 0.45);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 13.5px; line-height: 1.4; max-width: 94vw;
-    border: 1.5px solid rgba(255,255,255,0.35);
-    animation: cmPulse 2s infinite;
-  }}
-  @keyframes cmPulse {{
-    0%, 100% {{ box-shadow: 0 12px 32px rgba(220, 38, 38, 0.45); }}
-    50% {{ box-shadow: 0 12px 40px rgba(234, 88, 12, 0.78); }}
-  }}
-  #cm-lb-links {{
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  }}
-  .cm-backup-link {{
-    display: inline-flex; align-items: center; gap: 6px;
-    background: #ffffff; color: #b91c1c !important; text-decoration: none !important;
-    padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 12.5px;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.18); transition: transform 0.15s ease;
-    white-space: nowrap;
-  }}
-  .cm-backup-link:hover {{ transform: translateY(-1px); background: #fef2f2; }}
-  #cm-lb-banner .cm-close {{
-    background: rgba(255,255,255,0.22); border: none; color: #fff;
-    width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
-    font-weight: bold; flex-shrink: 0; margin-left: auto;
-  }}
-  #cm-lb-pill {{
-    position: fixed; bottom: 16px; left: 16px; z-index: 999998;
-    background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
-    color: #e2e8f0; padding: 7px 14px; border-radius: 999px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 12px; border: 1px solid rgba(255,255,255,0.15);
-    display: flex; align-items: center; gap: 7px;
-  }}
-  #cm-lb-dot {{
-    width: 8px; height: 8px; border-radius: 50%;
-    background: {'#ef4444' if show_banner else '#22c55e'};
-  }}
-</style>
-<div id="cm-lb-banner">
-  <span style="font-size:18px;">🔥</span>
-  <span id="cm-lb-text">{init_msg}</span>
-  <div id="cm-lb-links">
-    <a class="cm-backup-link" id="cm-backup-1" href="https://localhost:{NODE2_PORT}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{NODE2_PORT}');">🔵 Dự phòng 1 (https://localhost:{NODE2_PORT})</a>
-    <a class="cm-backup-link" id="cm-backup-2" href="https://localhost:{NODE3_PORT}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{NODE3_PORT}');">🟣 Dự phòng 2 (https://localhost:{NODE3_PORT})</a>
-  </div>
-  <button class="cm-close" onclick="document.getElementById('cm-lb-banner').style.display='none'">×</button>
-</div>
-<div id="cm-lb-pill">
-  <span id="cm-lb-dot"></span>
-  <span id="cm-lb-pill-text">Server: <b>{node_name}</b> • Web chính: {main_cnt}/{MAIN_MAX_USERS} người | Support: {supp_cnt}</span>
-</div>
-<script>
-(function() {{
-  let dismissed = false;
-  const isOverflow = {'true' if is_overflow else 'false'};
-  const suffix = window.location.pathname + window.location.search;
-  const b1 = document.getElementById('cm-backup-1');
-  const b2 = document.getElementById('cm-backup-2');
-  if (b1) b1.href = 'https://localhost:{NODE2_PORT}' + suffix;
-  if (b2) b2.href = 'https://localhost:{NODE3_PORT}' + suffix;
-  const closeBtn = document.querySelector('#cm-lb-banner .cm-close');
-  if (closeBtn) closeBtn.addEventListener('click', () => {{ dismissed = true; }});
-  setInterval(async () => {{
-    try {{
-      const res = await fetch('/lb-stats', {{ cache: 'no-store' }});
-      if (!res.ok) return;
-      const st = await res.json();
-      const banner = document.getElementById('cm-lb-banner');
-      const text = document.getElementById('cm-lb-text');
-      const dot = document.getElementById('cm-lb-dot');
-      const pill = document.getElementById('cm-lb-pill-text');
-      if (pill) {{
-        pill.innerHTML = 'Server: <b>{node_name}</b> • Web chính: <b>' + st.main_users + '/' + st.main_max_users + '</b> người | Support: <b>' + st.support_users + '</b>';
-      }}
-      if (st.is_overloaded || isOverflow) {{
-        if (dot) dot.style.background = '#ef4444';
-        if (banner && !dismissed) {{
-          if (isOverflow) {{
-            text.innerHTML = '🔥 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Bạn đang được hỗ trợ tại <b>{node_name}</b> (port {node_port}). Link dự phòng:';
-          }} else {{
-            text.innerHTML = '🚨 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Vui lòng bấm chọn đường link dự phòng bên cạnh:';
-          }}
-          banner.style.display = 'flex';
-        }}
-      }} else {{
-        if (dot) dot.style.background = '#22c55e';
-        if (banner) banner.style.display = 'none';
-        dismissed = false;
-      }}
-    }} catch(e) {{}}
-  }}, 1500);
-}})();
-</script>
-"""
+        widget = build_overload_widget(
+            node_name=node['name'],
+            node_port=node['port'],
+            main_cnt=main_cnt,
+            main_max=MAIN_MAX_USERS,
+            supp_cnt=supp_cnt,
+            node2_port=NODE2_PORT,
+            node3_port=NODE3_PORT,
+            is_overflow=is_overflow,
+            is_overloaded=is_overloaded,
+            is_direct_main=False,
+        )
         html = inject_head_sync(html)
         new_html = inject_before_body_end(html, widget)
         return new_html.encode('utf-8')
