@@ -371,6 +371,23 @@ def make_node_handler(node_name, node_port):
                 self.send_error(500, str(e))
                 return
             ct, _ = mimetypes.guess_type(str(fp))
+            if (ct or '').startswith('text/html') and self.headers.get('X-Via-LB') != '1':
+                try:
+                    html = data.decode('utf-8')
+                    if '</body>' in html.lower():
+                        backup_badge = (
+                            f'<div style="position:fixed;bottom:16px;left:16px;z-index:999998;'
+                            f'background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;'
+                            f'padding:8px 14px;border-radius:999px;font-family:-apple-system,sans-serif;'
+                            f'font-size:12px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,0.3);'
+                            f'border:1px solid rgba(96,165,250,0.5);">'
+                            f'🔵 Đang truy cập Link Dự Phòng: <b>{self._name}</b> (port {self._port})'
+                            f' • <a href="https://localhost:{LB_PORT}/" style="color:#93c5fd;text-decoration:underline;">Về Load Balancer</a></div>'
+                        )
+                        idx = html.lower().rfind('</body>')
+                        data = (html[:idx] + backup_badge + html[idx:]).encode('utf-8')
+                except Exception:
+                    pass
             self.send_response(200)
             self.send_header('Content-Type', ct or 'application/octet-stream')
             self.send_header('Content-Length', len(data))
@@ -435,13 +452,13 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
         init_display = 'flex' if show_banner else 'none'
         if is_overflow:
             init_msg = (
-                f"🔥 <b>WEB CHÍNH ĐANG QUÁ TẢI ({main_cnt}/{MAIN_MAX_USERS} người tối đa)</b> — "
-                f"Bạn đã được tự động đẩy sang đường link hỗ trợ <b>{node_name}</b> (port {node_port})!"
+                f"🔥 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY ({main_cnt}/{MAIN_MAX_USERS} người)</b> — "
+                f"Bạn đã được tự động chuyển sang <b>{node_name}</b> (port {node_port}). Hoặc chọn nhanh link dự phòng:"
             )
         elif is_overloaded:
             init_msg = (
-                f"⚠️ <b>CẢNH BÁO QUÁ TẢI ({main_cnt}/{MAIN_MAX_USERS} người):</b> "
-                f"Web Chính đã đầy, hệ thống đang đẩy người dùng tiếp theo sang đường link hỗ trợ (Support-1: 9443, Support-2: 9444)!"
+                f"🚨 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY ({main_cnt}/{MAIN_MAX_USERS} người)</b> — "
+                f"Vui lòng chuyển sang đường link dự phòng bên dưới để truy cập nhanh hơn:"
             )
         else:
             init_msg = ""
@@ -450,28 +467,39 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
 <!-- CloudMart Load Balancer Overload Notification -->
 <style>
   #cm-lb-banner {{
-    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-    z-index: 999999; display: {init_display}; align-items: center; gap: 12px;
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 999999; display: {init_display}; flex-wrap: wrap; align-items: center; gap: 10px;
     background: linear-gradient(135deg, #dc2626, #ea580c);
-    color: #fff; padding: 12px 20px; border-radius: 12px;
+    color: #fff; padding: 12px 18px; border-radius: 14px;
     box-shadow: 0 12px 32px rgba(220, 38, 38, 0.45);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 14px; line-height: 1.4; max-width: 92vw;
-    border: 1px solid rgba(255,255,255,0.25);
+    font-size: 13.5px; line-height: 1.4; max-width: 94vw;
+    border: 1.5px solid rgba(255,255,255,0.35);
     animation: cmPulse 2s infinite;
   }}
   @keyframes cmPulse {{
     0%, 100% {{ box-shadow: 0 12px 32px rgba(220, 38, 38, 0.45); }}
-    50% {{ box-shadow: 0 12px 40px rgba(234, 88, 12, 0.75); }}
+    50% {{ box-shadow: 0 12px 40px rgba(234, 88, 12, 0.78); }}
   }}
+  #cm-lb-links {{
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }}
+  .cm-backup-link {{
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #ffffff; color: #b91c1c !important; text-decoration: none !important;
+    padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 12.5px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.18); transition: transform 0.15s ease;
+    white-space: nowrap;
+  }}
+  .cm-backup-link:hover {{ transform: translateY(-1px); background: #fef2f2; }}
   #cm-lb-banner .cm-close {{
-    background: rgba(255,255,255,0.2); border: none; color: #fff;
-    width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
-    font-weight: bold; flex-shrink: 0;
+    background: rgba(255,255,255,0.22); border: none; color: #fff;
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+    font-weight: bold; flex-shrink: 0; margin-left: auto;
   }}
   #cm-lb-pill {{
     position: fixed; bottom: 16px; left: 16px; z-index: 999998;
-    background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(8px);
+    background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(8px);
     color: #e2e8f0; padding: 7px 14px; border-radius: 999px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 12px; border: 1px solid rgba(255,255,255,0.15);
@@ -485,6 +513,10 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
 <div id="cm-lb-banner">
   <span style="font-size:18px;">🔥</span>
   <span id="cm-lb-text">{init_msg}</span>
+  <div id="cm-lb-links">
+    <a class="cm-backup-link" id="cm-backup-1" href="https://localhost:{NODE2_PORT}/">🔵 Dự phòng 1 (https://localhost:{NODE2_PORT})</a>
+    <a class="cm-backup-link" id="cm-backup-2" href="https://localhost:{NODE3_PORT}/">🟣 Dự phòng 2 (https://localhost:{NODE3_PORT})</a>
+  </div>
   <button class="cm-close" onclick="document.getElementById('cm-lb-banner').style.display='none'">×</button>
 </div>
 <div id="cm-lb-pill">
@@ -495,6 +527,11 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
 (function() {{
   let dismissed = false;
   const isOverflow = {'true' if is_overflow else 'false'};
+  const suffix = window.location.pathname + window.location.search;
+  const b1 = document.getElementById('cm-backup-1');
+  const b2 = document.getElementById('cm-backup-2');
+  if (b1) b1.href = 'https://localhost:{NODE2_PORT}' + suffix;
+  if (b2) b2.href = 'https://localhost:{NODE3_PORT}' + suffix;
   const closeBtn = document.querySelector('#cm-lb-banner .cm-close');
   if (closeBtn) closeBtn.addEventListener('click', () => {{ dismissed = true; }});
   setInterval(async () => {{
@@ -513,10 +550,9 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
         if (dot) dot.style.background = '#ef4444';
         if (banner && !dismissed) {{
           if (isOverflow) {{
-            text.innerHTML = '🔥 <b>WEB CHÍNH ĐÃ QUÁ TẢI (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Bạn đã được đẩy sang đường link hỗ trợ <b>{node_name}</b> (port {node_port})!';
+            text.innerHTML = '🔥 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Bạn đang được hỗ trợ tại <b>{node_name}</b> (port {node_port}). Link dự phòng:';
           }} else {{
-            text.innerHTML = '⚠️ <b>CẢNH BÁO QUÁ TẢI (' + st.main_users + '/' + st.main_max_users + ' người):</b> ' + (st.overload_reason || 'Lưu lượng cao') +
-              ' — Đang đẩy người dùng dư sang đường link hỗ trợ (Support-1: 9443, Support-2: 9444)';
+            text.innerHTML = '🚨 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Vui lòng bấm chọn đường link dự phòng bên cạnh:';
           }}
           banner.style.display = 'flex';
         }}
@@ -526,7 +562,7 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
         dismissed = false;
       }}
     }} catch(e) {{}}
-  }}, 2500);
+  }}, 1500);
 }})();
 </script>
 """
@@ -593,6 +629,7 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
         t0 = time.time()
         try:
             req = urllib.request.Request(url, method=self.command)
+            req.add_header('X-Via-LB', '1')
             for h in ('Accept', 'Accept-Language', 'User-Agent'):
                 v = self.headers.get(h)
                 if v:

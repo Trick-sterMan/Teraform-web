@@ -9,6 +9,8 @@ Ctrl+C để mô phỏng node sập → HA sẽ tự failover sang backup
 
 import ssl
 import http.server
+import urllib.request
+import json
 import os
 import sys
 import subprocess
@@ -87,6 +89,120 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
 
         return DEMO_DIR / clean
 
+    def _inject_direct_backup_widget(self, body_bytes):
+        """Khi người dùng mở trực tiếp port 8443, vẫn hiện link dự phòng 9443/9444 nếu trang chính đầy."""
+        try:
+            html = body_bytes.decode('utf-8')
+        except UnicodeDecodeError:
+            return body_bytes
+        if '</body>' not in html.lower():
+            return body_bytes
+        widget = """
+<!-- CloudMart Direct Main Backup Links Widget -->
+<style>
+  #cm-lb-banner {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 999999; display: none; flex-wrap: wrap; align-items: center; gap: 10px;
+    background: linear-gradient(135deg, #dc2626, #ea580c);
+    color: #fff; padding: 12px 18px; border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(220, 38, 38, 0.45);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13.5px; line-height: 1.4; max-width: 94vw;
+    border: 1.5px solid rgba(255,255,255,0.35);
+  }
+  .cm-backup-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #ffffff; color: #b91c1c !important; text-decoration: none !important;
+    padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 12.5px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.18); white-space: nowrap;
+  }
+  .cm-backup-link:hover { background: #fef2f2; transform: translateY(-1px); }
+  #cm-lb-banner .cm-close {
+    background: rgba(255,255,255,0.22); border: none; color: #fff;
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-weight: bold; margin-left: auto;
+  }
+  #cm-lb-pill {
+    position: fixed; bottom: 16px; left: 16px; z-index: 999998;
+    background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
+    padding: 7px 14px; border-radius: 999px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px; border: 1px solid rgba(255,255,255,0.15);
+    display: flex; align-items: center; gap: 7px;
+  }
+  #cm-lb-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+</style>
+<div id="cm-lb-banner">
+  <span style="font-size:18px;">🔥</span>
+  <span id="cm-lb-text">🚨 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY</b> — Vui lòng chuyển sang đường link dự phòng bên cạnh:</span>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <a class="cm-backup-link" id="cm-backup-1" href="https://localhost:9443/">🔵 Dự phòng 1 (https://localhost:9443)</a>
+    <a class="cm-backup-link" id="cm-backup-2" href="https://localhost:9444/">🟣 Dự phòng 2 (https://localhost:9444)</a>
+  </div>
+  <button class="cm-close" onclick="document.getElementById('cm-lb-banner').style.display='none'">×</button>
+</div>
+<div id="cm-lb-pill">
+  <span id="cm-lb-dot"></span>
+  <span id="cm-lb-pill-text">Server: <b>Node-1 (Main:8443)</b></span>
+</div>
+<script>
+(function() {
+  let dismissed = false;
+  const suffix = window.location.pathname + window.location.search;
+  const b1 = document.getElementById('cm-backup-1');
+  const b2 = document.getElementById('cm-backup-2');
+  if (b1) b1.href = 'https://localhost:9443' + suffix;
+  if (b2) b2.href = 'https://localhost:9444' + suffix;
+  const closeBtn = document.querySelector('#cm-lb-banner .cm-close');
+  if (closeBtn) closeBtn.addEventListener('click', () => { dismissed = true; });
+  async function checkLb() {
+    try {
+      const res = await fetch('/lb-stats', { cache: 'no-store' });
+      if (!res.ok) return;
+      const st = await res.json();
+      const banner = document.getElementById('cm-lb-banner');
+      const text = document.getElementById('cm-lb-text');
+      const dot = document.getElementById('cm-lb-dot');
+      const pill = document.getElementById('cm-lb-pill-text');
+      if (pill && st.main_max_users) {
+        pill.innerHTML = 'Server: <b>Node-1 (Main:8443)</b> • Web chính: <b>' + st.main_users + '/' + st.main_max_users + '</b> người | Support: <b>' + st.support_users + '</b>';
+      }
+      if (st.is_overloaded || (st.main_max_users && st.main_users >= st.main_max_users)) {
+        if (dot) dot.style.background = '#ef4444';
+        if (banner && !dismissed) {
+          text.innerHTML = '🚨 <b>TRANG CHỦ CHÍNH ĐÃ ĐẦY (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Bấm vào đường link dự phòng bên cạnh để chuyển ngay:';
+          banner.style.display = 'flex';
+        }
+      } else {
+        if (dot) dot.style.background = '#22c55e';
+        if (banner) banner.style.display = 'none';
+        dismissed = false;
+      }
+    } catch(e) {}
+  }
+  checkLb();
+  setInterval(checkLb, 1500);
+})();
+</script>
+"""
+        idx = html.lower().rfind('</body>')
+        return (html[:idx] + widget + html[idx:]).encode('utf-8')
+
+    def _send_lb_stats_proxy(self):
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        try:
+            with urllib.request.urlopen("https://127.0.0.1:7443/lb-stats", context=ctx, timeout=1.5) as r:
+                data = r.read()
+        except Exception:
+            data = json.dumps({"main_users": 0, "main_max_users": 10, "support_users": 0, "is_overloaded": False}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', len(data))
+        self.send_header('Cache-Control', 'no-cache')
+        self.end_headers()
+        self.wfile.write(data)
+
     def _send_file(self, file_path):
         try:
             data = file_path.read_bytes()
@@ -94,6 +210,8 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
             self.send_error(500, str(e))
             return
         ct, _ = mimetypes.guess_type(str(file_path))
+        if (ct or '').startswith('text/html') and self.headers.get('X-Via-LB') != '1':
+            data = self._inject_direct_backup_widget(data)
         self.send_response(200)
         self.send_header('Content-Type',  ct or 'application/octet-stream')
         self.send_header('Content-Length', len(data))
@@ -105,6 +223,9 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.path.rstrip('/') == '/lb-stats':
+            self._send_lb_stats_proxy()
+            return
         fp = self._resolve()
         if fp.is_dir():
             fp = fp / "index.html"
