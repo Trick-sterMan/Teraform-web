@@ -6613,8 +6613,71 @@
             filterProducts();
         }
 
+        function normalizeSearchStr(str) {
+            return (str || '').toLowerCase()
+                .replace(/fold\s*([0-9]+)/g, 'fold$1')
+                .replace(/flip\s*([0-9]+)/g, 'flip$1')
+                .replace(/s\s*([0-9]+)\s*\+/g, 's$1+')
+                .replace(/s\s*([0-9]+)\s*plus/g, 's$1+')
+                .replace(/s\s*([0-9]+)/g, 's$1')
+                .replace(/gt\s*([0-9]+)/g, 'gt$1')
+                .replace(/xm\s*([0-9]+)/g, 'xm$1')
+                .replace(/note\s*([0-9]+)/g, 'note$1')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function cardMatchesSearch(card, rawKw) {
+            var kw = normalizeSearchStr(rawKw);
+            if (!kw) return true;
+            var brand = card.getAttribute('data-brand') || '';
+            var nameEl = card.querySelector('.product-name');
+            var catEl = card.querySelector('.product-category');
+            var name = nameEl ? nameEl.innerText : '';
+            var cat = catEl ? catEl.innerText : '';
+
+            // Cô lập thương hiệu khi tìm kiếm theo hãng / dòng đặc trưng của hãng
+            var searchBrand = null;
+            if (kw.includes('apple') || kw.includes('iphone') || kw.includes('macbook') || kw.includes('ipad') || kw.includes('airpods') || kw.includes('imac')) {
+                searchBrand = 'Apple';
+            } else if (kw.includes('samsung') || kw.includes('galaxy') || kw.includes('z fold') || kw.includes('z flip') || kw.includes('fold5') || kw.includes('fold6') || kw.includes('flip6')) {
+                searchBrand = 'Samsung';
+            } else if (kw.includes('sony') || kw.includes('playstation') || kw.includes('ps5') || kw.includes('xperia') || kw.includes('dualsense')) {
+                searchBrand = 'Sony';
+            } else if (kw.includes('dell') || kw.includes('alienware') || kw.includes('xps')) {
+                searchBrand = 'Dell';
+            } else if (kw.includes('asus') || kw.includes('rog') || kw.includes('tuf') || kw.includes('zenbook') || kw.includes('zephyrus')) {
+                searchBrand = 'ASUS';
+            } else if (kw.includes('oppo') || kw.includes('reno') || kw.includes('find x') || kw.includes('find n')) {
+                searchBrand = 'OPPO';
+            } else if (kw.includes('huawei') || kw.includes('mate') || kw.includes('pura') || kw.includes('matepad')) {
+                searchBrand = 'Huawei';
+            } else if (kw.includes('realme')) {
+                searchBrand = 'Realme';
+            }
+            if (searchBrand && brand !== searchBrand) {
+                return false;
+            }
+
+            var haystack = normalizeSearchStr(brand + ' ' + name + ' ' + cat);
+            if (haystack.includes('âm thanh cao cấp') || haystack.includes('wh-1000xm5')) {
+                haystack += ' tai nghe';
+            }
+            var tokens = kw.split(/\s+/);
+            for (var i = 0; i < tokens.length; i++) {
+                if (tokens[i] && !haystack.includes(tokens[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         function searchFilter() {
-            var kw = document.getElementById('searchInput').value.toLowerCase().trim();
+            var rawKw = document.getElementById('searchInput').value.trim();
+            if (!rawKw) {
+                filterProducts();
+                return;
+            }
             var visibleCount = 0;
 
             document.querySelectorAll('.brand-section').forEach(function(section) {
@@ -6622,8 +6685,7 @@
                 var visibleInBrand = 0;
 
                 cardsInSection.forEach(function(card) {
-                    var text = card.innerText.toLowerCase();
-                    if (!kw || text.includes(kw)) {
+                    if (cardMatchesSearch(card, rawKw)) {
                         card.style.display = 'flex';
                         visibleInBrand++;
                         visibleCount++;
@@ -6734,7 +6796,8 @@
         // ==============================================================
         function handleSearchInput(input) {
             searchFilter();
-            var kw = input.value.trim().toLowerCase();
+            var rawKw = input.value.trim();
+            var kw = normalizeSearchStr(rawKw);
             var drop = document.getElementById('searchDropdown');
             if (!kw) {
                 drop.style.display = 'none';
@@ -6744,20 +6807,27 @@
             var cards = document.querySelectorAll('.product-card');
             var matches = [];
             cards.forEach(function(card) {
-                var nameEl = card.querySelector('.product-name');
-                var name = nameEl ? nameEl.innerText.trim() : '';
-                var priceEl = card.querySelector('.current-price');
-                var price = priceEl ? priceEl.innerText.trim() : '';
-                var imgEl = card.querySelector('.product-img');
-                var img = imgEl ? imgEl.getAttribute('src') : '';
-
-                if (name.toLowerCase().includes(kw) && matches.length < 5) {
-                    matches.push({ name: name, price: price, img: img, card: card });
+                if (cardMatchesSearch(card, rawKw)) {
+                    var nameEl = card.querySelector('.product-name');
+                    var name = nameEl ? nameEl.innerText.trim() : '';
+                    var priceEl = card.querySelector('.current-price');
+                    var price = priceEl ? priceEl.innerText.trim() : '';
+                    var imgEl = card.querySelector('.product-img');
+                    var img = imgEl ? imgEl.getAttribute('src') : '';
+                    var normName = normalizeSearchStr(name);
+                    var rank = (normName === kw) ? 0 : (normName.startsWith(kw) ? 1 : (normName.includes(kw) ? 2 : 3));
+                    matches.push({ name: name, price: price, img: img, card: card, rank: rank, len: name.length });
                 }
             });
 
+            matches.sort(function(a, b) {
+                if (a.rank !== b.rank) return a.rank - b.rank;
+                return a.len - b.len;
+            });
+            matches = matches.slice(0, 6);
+
             if (matches.length === 0) {
-                drop.innerHTML = '<div style="padding: 12px 16px; font-size: 0.85rem; color: #64748b;">Không tìm thấy sản phẩm phù hợp với "' + kw + '"</div>';
+                drop.innerHTML = '<div style="padding: 12px 16px; font-size: 0.85rem; color: #64748b;">Không tìm thấy sản phẩm phù hợp với "' + rawKw.replace(/</g, '&lt;') + '"</div>';
                 drop.style.display = 'block';
                 return;
             }
@@ -6765,7 +6835,7 @@
             var html = '';
             matches.forEach(function(m) {
                 html += '<div class="search-drop-item" onclick="selectSearchMatch(this)">' +
-                    '<div class="search-drop-thumb"><img src="' + m.img + '" alt="' + m.name + '"></div>' +
+                    '<div class="search-drop-thumb"><img src="' + m.img + '" alt="' + m.name.replace(/"/g, '&quot;') + '"></div>' +
                     '<div class="search-drop-info">' +
                         '<div class="search-drop-title">' + m.name + '</div>' +
                         '<div class="search-drop-price">' + m.price + '</div>' +
@@ -7005,6 +7075,44 @@
             updateWishlistBadges();
             setupQuickViewAskPrice();
             setTimeout(populateChatDropdownAndCskhPriceTable, 300);
+
+            var params = new URLSearchParams(window.location.search);
+            var brandParam = params.get('brand');
+            var qParam = params.get('q');
+            var askParam = params.get('ask');
+
+            if (brandParam) {
+                var targetBrand = brandParam.trim().toLowerCase();
+                var matchedPill = null;
+                document.querySelectorAll('.brand-nav-pill').forEach(function(pill) {
+                    var oc = (pill.getAttribute('onclick') || '').toLowerCase();
+                    if (oc.includes("'" + targetBrand + "'")) matchedPill = pill;
+                    pill.classList.remove('active');
+                });
+                if (matchedPill) matchedPill.classList.add('active');
+                document.querySelectorAll('.brand-cb').forEach(function(cb) {
+                    cb.checked = (cb.value.toLowerCase() === targetBrand);
+                });
+                filterProducts();
+                var sec = document.getElementById('brand-' + targetBrand);
+                if (sec) {
+                    setTimeout(function() { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+                }
+            } else if (qParam) {
+                var sInput = document.getElementById('searchInput');
+                if (sInput) {
+                    sInput.value = qParam;
+                    searchFilter();
+                }
+            }
+
+            if (askParam) {
+                setTimeout(function() {
+                    var win = document.getElementById('chatWindow');
+                    if (win && !win.classList.contains('active')) win.classList.add('active');
+                    sendQuickChat(askParam);
+                }, 250);
+            }
         });
 
     
@@ -7189,12 +7297,27 @@
             if (!val) return;
             appendUserMessage('Cho mình xin bảng giá chi tiết máy ' + val);
             select.value = '';
-            generateBotReply('giá ' + val);
+            generateBotReply('giá ' + val, val);
         }
 
                 // ==============================================================
         // THUẬT TOÁN ĐỊNH DANH & BÁO GIÁ CHÍNH XÁC DUY NHẤT 1 SẢN PHẨM
         // ==============================================================
+        // Làm mới khung chat
+        function clearChatHistory() {
+            var box = document.getElementById('chatMessages');
+            if (!box) return;
+            box.innerHTML = '<div class="chat-msg bot">' +
+                '👋 Xin chào quý khách! Em là Trợ lý tư vấn sản phẩm CloudMart. Quý khách cần tìm hiểu mẫu nào, hãy nhập tên sản phẩm hoặc bấm nút <strong>"💬 Tư vấn chi tiết mẫu này"</strong> trên thẻ máy để em tư vấn đúng mẫu đó cho mình nhé!' +
+                '<div class="chat-quick-pills">' +
+                    '<span class="chat-pill" onclick="selectClarifiedProduct(\'iPhone 18 Pro Max\')">🍏 iPhone 18 Pro Max</span>' +
+                    '<span class="chat-pill" onclick="selectClarifiedProduct(\'Samsung Galaxy S25 Ultra 5G AI\')">🌌 Galaxy S25 Ultra</span>' +
+                    '<span class="chat-pill" onclick="sendQuickChat(\'Chính sách bảo hành và 1 đổi 1\')">🛡️ Bảo hành 1 đổi 1</span>' +
+                    '<span class="chat-pill" onclick="sendQuickChat(\'Hướng dẫn trả góp 0% qua thẻ\')">💳 Trả góp 0%</span>' +
+                '</div>' +
+            '</div>';
+        }
+
         // Bấm nút Tư vấn chi tiết trên thẻ sản phẩm
         function consultProduct(btn) {
             var card = btn.closest('.product-card');
@@ -7207,46 +7330,85 @@
             if (win && !win.classList.contains('active')) win.classList.add('active');
 
             appendUserMessage('Mình muốn tìm hiểu tư vấn chi tiết về mẫu ' + name);
-            generateBotReply('tư vấn ' + name);
+            generateBotReply('tư vấn ' + name, name);
         }
 
-        function findExactProductMatch(query, catalog) {
-            if (!query || !catalog || catalog.length === 0) return null;
+        function selectClarifiedProduct(exactName) {
+            appendUserMessage('Cho mình xem chi tiết mẫu ' + exactName);
+            generateBotReply(exactName, exactName);
+        }
+
+        function resolveProductQuery(query, catalog, exactProductName) {
+            if (!catalog || catalog.length === 0) return { mode: 'none' };
+
+            // 0. Exact product bypass (từ nút "Tư vấn chi tiết mẫu này", dropdown, QuickView, hoặc pill chọn máy)
+            if (exactProductName) {
+                for (var k = 0; k < catalog.length; k++) {
+                    if (catalog[k].name === exactProductName || catalog[k].name.toLowerCase() === exactProductName.toLowerCase()) {
+                        return { mode: 'exact', product: catalog[k] };
+                    }
+                }
+            }
+
+            if (!query) return { mode: 'none' };
             var rawQ = query.trim();
             var lowerQ = rawQ.toLowerCase();
 
-            // 0. Khớp tên 100% nếu truyền đúng tên máy (ví dụ nhấn từ dropdown hoặc modal xem nhanh)
             for (var i = 0; i < catalog.length; i++) {
-                var p = catalog[i];
-                if (rawQ === p.name || lowerQ === p.name.toLowerCase()) return p;
+                if (rawQ === catalog[i].name || lowerQ === catalog[i].name.toLowerCase()) {
+                    return { mode: 'exact', product: catalog[i] };
+                }
             }
 
-            // Làm sạch các từ đệm tiếng Việt
-            var cleanQ = lowerQ
-                .replace(/giá|bao nhiêu|báo giá|bao nhieu|cho hỏi|máy|chi tiết|thông tin|tư vấn|giới thiệu|muốn biết|cần biết|hỏi về|xem|thế nào|sao|tiền|tôi|mình|cho em|cho anh|cho chị|shop ơi|ad ơi|mẫu|tìm hiểu|cho xem|cho mình hỏi|mình cần|cần tìm hiểu/g, ' ')
-                .replace(/\s+/g, ' ')
-                .trim();
+            // Làm sạch từ đệm tiếng Việt (có ranh giới từ rõ ràng)
+            var fillerRe = /(^|\s)(giá|bao nhiêu|báo giá|bao nhieu|cho hỏi|chi tiết|thông tin|tư vấn|giới thiệu|muốn biết|cần biết|hỏi về|cho xem|xem|thế nào|như thế nào|ra sao|bao tiền|tiền|của|về|này|giúp|nhé|nha|ạ|với|mua|đặt|mình|tôi|cho em|cho anh|cho chị|shop ơi|ad ơi|mẫu|sản phẩm|tìm hiểu|cần|muốn|thường)(?=\s|$)/gi;
+            var cleanQ = lowerQ;
+            for (var pass = 0; pass < 3; pass++) {
+                cleanQ = cleanQ.replace(fillerRe, ' ');
+            }
+            cleanQ = cleanQ.replace(/\b(máy|chiếc|con)\b(?=\s+(iphone|samsung|galaxy|sony|dell|asus|oppo|huawei|realme|macbook|ipad|rog|xps|fold|flip))/gi, ' ');
+            cleanQ = cleanQ.replace(/\s+/g, ' ').trim();
 
-            if (!cleanQ) return null;
+            if (!cleanQ) return { mode: 'none' };
 
-            // Khớp chính xác sau khi bỏ từ đệm
             for (var j = 0; j < catalog.length; j++) {
-                var cProd = catalog[j];
-                if (cleanQ === cProd.name.toLowerCase()) return cProd;
+                if (cleanQ === catalog[j].name.toLowerCase()) {
+                    return { mode: 'exact', product: catalog[j] };
+                }
             }
 
-            // Chuẩn hóa khoảng trắng số (fold 5 -> fold5, s 24 -> s24...)
-            var normQ = cleanQ
-                .replace(/fold\s*([0-9]+)/g, 'fold$1')
-                .replace(/flip\s*([0-9]+)/g, 'flip$1')
-                .replace(/s\s*([0-9]+)\s*\+/g, 's$1+')
-                .replace(/s\s*([0-9]+)\s*plus/g, 's$1+')
-                .replace(/s\s*([0-9]+)/g, 's$1')
-                .replace(/gt\s*([0-9]+)/g, 'gt$1')
-                .replace(/xm\s*([0-9]+)/g, 'xm$1')
-                .replace(/note\s*([0-9]+)/g, 'note$1');
+            var normQ = normalizeSearchStr(cleanQ);
 
-            // 1. Nhận diện HÃNG YÊU CẦU từ câu hỏi để cô lập 100%
+            // 1. Kiểm tra từ khóa mơ hồ / chung chung (VD: "max", "pro max", "pro", "ultra", "14", "12", "iphone", "samsung"...)
+            var genericAmbiguous = [
+                'max', 'pro max', 'promax', 'pro', 'ultra', 'plus', 'air', 'mini', 'fe', 'se', 'lite',
+                'fold', 'flip', 'watch', 'buds', 'airpods', 'ipad', 'macbook', 'iphone', 'samsung',
+                'galaxy', 'sony', 'dell', 'asus', 'oppo', 'huawei', 'realme', 'tai nghe', 'loa',
+                'laptop', 'đồng hồ', 'máy tính bảng', 'điện thoại', 'màn hình',
+                '18', '17', '16', '15', '14', '13', '12', '11', '25', '24', '23', '9', '8', '7', '6', '5'
+            ];
+
+            if (genericAmbiguous.indexOf(normQ) !== -1) {
+                var candidates = catalog.filter(function(p) {
+                    var identity = normalizeSearchStr(p.brand + ' ' + p.name + ' ' + (p.category || ''));
+                    if (normQ === 'pro max' || normQ === 'promax') {
+                        return identity.includes('pro max') || identity.includes('promax');
+                    }
+                    if (normQ.length <= 3 && /^[0-9]+$/.test(normQ)) {
+                        return new RegExp('\\b' + normQ + '\\b').test(identity) || identity.includes('s' + normQ) || identity.includes('fold' + normQ) || identity.includes('flip' + normQ) || identity.includes('gt' + normQ);
+                    }
+                    var escaped = normQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    return new RegExp('(^|\\s|[^a-z0-9])' + escaped + '($|\\s|[^a-z0-9])').test(identity) || identity.includes(normQ);
+                });
+                if (candidates.length === 1) {
+                    return { mode: 'exact', product: candidates[0] };
+                }
+                if (candidates.length > 1) {
+                    return { mode: 'clarify', label: cleanQ, candidates: candidates.slice(0, 10) };
+                }
+            }
+
+            // 2. Nhận diện hãng để cô lập 100%
             var targetBrand = null;
             if (normQ.includes('apple') || normQ.includes('iphone') || normQ.includes('macbook') || normQ.includes('ipad') || normQ.includes('airpods') || normQ.includes('imac')) {
                 targetBrand = 'Apple';
@@ -7266,7 +7428,6 @@
                 targetBrand = 'Realme';
             }
 
-            // Sub-family anchors để phân lập từng dòng máy trong cùng một hãng
             var subFamilies = [
                 'pura', 'mate', 'xperia', 'playstation', 'ps5', 'dualsense',
                 'reno', 'find', 'zenbook', 'zephyrus', 'tuf', 'rog phone', 'rog',
@@ -7275,165 +7436,99 @@
                 'fold', 'flip', 'ring', 'tab', 'watch', 'buds'
             ];
 
-            // 2. Nhận diện hậu tố phiên bản (Pro Max, Pro, Plus, Ultra, SE, FE, Fold, Flip, Mini, Air...)
             var hasProMax = normQ.includes('pro max') || normQ.includes('promax');
-            var hasPro = !hasProMax && normQ.includes('pro');
-            var hasPlus = normQ.includes('plus') || normQ.includes('+');
-            var hasUltra = normQ.includes('ultra');
-            var hasFE = normQ.includes('fe');
-            var hasSE = normQ.includes('special edition') || normQ.includes('fold se') || normQ.includes('z fold se');
-            var hasAir = normQ.includes('air');
-            var hasMini = normQ.includes('mini');
+            var hasPro = !hasProMax && /\bpro\b/.test(normQ);
+            var hasPlus = /\bplus\b/.test(normQ) || normQ.includes('+');
+            var hasUltra = /\bultra\b/.test(normQ);
+            var hasFE = /\bfe\b/.test(normQ);
+            var hasSE = normQ.includes('special edition') || normQ.includes('fold se') || /\bse\b/.test(normQ);
+            var hasAir = /\bair\b/.test(normQ);
+            var hasFold = normQ.includes('fold') || normQ.includes('gập');
 
             var scored = [];
 
             catalog.forEach(function(prod) {
+                if (targetBrand && prod.brand !== targetBrand) return;
+
                 var t = prod.name.toLowerCase();
                 var cat = (prod.category || '').toLowerCase();
-                var specs = (prod.specs || '').toLowerCase();
-                var brand = prod.brand || '';
-
-                var normT = t
-                    .replace(/fold\s*([0-9]+)/g, 'fold$1')
-                    .replace(/flip\s*([0-9]+)/g, 'flip$1')
-                    .replace(/s\s*([0-9]+)\s*\+/g, 's$1+')
-                    .replace(/s\s*([0-9]+)\s*plus/g, 's$1+')
-                    .replace(/s\s*([0-9]+)/g, 's$1')
-                    .replace(/gt\s*([0-9]+)/g, 'gt$1')
-                    .replace(/xm\s*([0-9]+)/g, 'xm$1');
-
+                var normT = normalizeSearchStr(t);
                 var score = 0;
 
-                // A. CÔ LẬP THƯƠNG HIỆU: Khách hỏi hãng A thì tuyệt đối không tư vấn hãng B
-                if (targetBrand && brand !== targetBrand) {
-                    return;
-                }
-                if (targetBrand && brand === targetBrand) {
-                    score += 1000;
-                }
+                if (targetBrand && prod.brand === targetBrand) score += 1000;
 
-                // Sub-family isolation: Nếu khách chỉ định Pura, Mate, Reno, Find, XPS, Alienware... thì chỉ tìm trong dòng đó
+                // Cô lập sub-family (Pura vs Mate, Reno vs Find, XPS vs Alienware, Fold vs S...)
                 for (var s = 0; s < subFamilies.length; s++) {
                     var sf = subFamilies[s];
                     if (normQ.includes(sf)) {
-                        if (normT.includes(sf) || cat.includes(sf)) score += 5000;
+                        if (normT.includes(sf) || normalizeSearchStr(cat).includes(sf)) score += 5000;
                         else score -= 8000;
                     }
                 }
 
-                // B. Khớp chuỗi trực tiếp
                 if (normT.includes(normQ)) {
                     score += 4000 + normQ.length * 30;
                 }
 
-                // C. Phân biệt theo số thế hệ (18, 17, 16, 15, 14, 13, 12, 11, 25, 24, 23, 9, 8, 7, 6, 5...)
+                // Kiểm tra số thế hệ
                 var genNumbers = ['18', '17', '16', '15', '14', '13', '12', '11', '25', '24', '23', '9', '8', '7', '6', '5', '4', '3', '2', '1'];
                 genNumbers.forEach(function(num) {
                     var re = new RegExp('\\b' + num + '\\b');
                     var inQ = re.test(normQ) || normQ.includes('s' + num) || normQ.includes('fold' + num) || normQ.includes('flip' + num) || normQ.includes('gt' + num) || normQ.includes('m' + num);
                     var inT = re.test(normT) || normT.includes('s' + num) || normT.includes('fold' + num) || normT.includes('flip' + num) || normT.includes('gt' + num) || normT.includes('m' + num);
-                    if (inQ && inT) {
-                        score += 3000;
-                    } else if (inQ && !inT) {
-                        score -= 5000; // Phạt nặng nếu sai số thế hệ
-                    }
+                    if (inQ && inT) score += 3000;
+                    else if (inQ && !inT) score -= 5000;
                 });
 
-                // D. Phân cấp Hậu tố (Pro Max, Pro, Plus, Ultra, FE, SE, Air...)
                 var tHasProMax = normT.includes('pro max') || normT.includes('promax');
-                var tHasPro = !tHasProMax && normT.includes('pro');
-                var tHasPlus = normT.includes('plus') || normT.includes('+');
-                var tHasUltra = normT.includes('ultra');
-                var tHasFE = normT.includes('fe');
-                var tHasSE = normT.includes('special edition') || normT.includes('se');
-                var tHasAir = normT.includes('air');
+                var tHasPro = !tHasProMax && /\bpro\b/.test(normT);
+                var tHasPlus = /\bplus\b/.test(normT) || normT.includes('+');
+                var tHasUltra = /\bultra\b/.test(normT);
+                var tHasFE = /\bfe\b/.test(normT);
+                var tHasSE = normT.includes('special edition') || /\bse\b/.test(normT);
+                var tHasAir = /\bair\b/.test(normT);
+                var tHasFold = normT.includes('fold');
 
-                // PRO MAX
-                if (hasProMax) {
-                    if (tHasProMax) score += 4000;
-                    else score -= 6000;
-                } else if (tHasProMax) {
-                    score -= 2000;
-                }
+                if (hasProMax) { score += tHasProMax ? 4500 : -6000; } else if (tHasProMax) { score -= 1800; }
+                if (hasPro) { score += tHasPro ? 3500 : -4500; } else if (tHasPro) { score -= 1500; }
+                if (hasUltra) { score += tHasUltra ? 4000 : -5000; } else if (tHasUltra) { score -= 2000; }
+                if (hasPlus) { score += tHasPlus ? 4000 : -5000; } else if (tHasPlus) { score -= 2000; }
+                if (hasFE) { score += tHasFE ? 4000 : -5000; } else if (tHasFE) { score -= 2000; }
+                if (hasSE) { score += tHasSE ? 4500 : -4500; } else if (tHasSE) { score -= 1500; }
+                if (hasAir) { score += tHasAir ? 4000 : -5000; } else if (tHasAir) { score -= 2000; }
+                if (!hasFold && tHasFold) { score -= 1800; }
 
-                // PRO
-                if (hasPro) {
-                    if (tHasPro) score += 3500;
-                    else score -= 4000;
-                } else if (tHasPro && !hasProMax) {
-                    score -= 1500;
-                }
-
-                // ULTRA
-                if (hasUltra) {
-                    if (tHasUltra) score += 4000;
-                    else score -= 5000;
-                } else if (tHasUltra) {
-                    score -= 2000;
-                }
-
-                // PLUS
-                if (hasPlus) {
-                    if (tHasPlus) score += 4000;
-                    else score -= 5000;
-                } else if (tHasPlus) {
-                    score -= 2000;
-                }
-
-                // FE
-                if (hasFE) {
-                    if (tHasFE) score += 4000;
-                    else score -= 5000;
-                } else if (tHasFE) {
-                    score -= 2000;
-                }
-
-                // SE
-                if (hasSE) {
-                    if (tHasSE) score += 4500;
-                    else score -= 4500;
-                }
-
-                // AIR
-                if (hasAir) {
-                    if (tHasAir) score += 4000;
-                    else score -= 5000;
-                } else if (tHasAir) {
-                    score -= 2000;
-                }
-
-                // E. Danh mục thiết bị (tai nghe, laptop, tablet, dong ho)
+                // Danh mục thiết bị
                 var isHeadphone = normQ.includes('tai nghe') || normQ.includes('headphone') || normQ.includes('earphone') || normQ.includes('buds') || normQ.includes('airpods') || normQ.includes('xm5');
                 if (isHeadphone) {
                     if (t.includes('tai nghe') || t.includes('buds') || t.includes('airpods') || t.includes('xm5') || cat.includes('tai nghe')) score += 3000;
-                    else score -= 4000;
+                    else score -= 4500;
                 }
 
                 var isLaptop = normQ.includes('laptop') || normQ.includes('macbook') || normQ.includes('xps') || normQ.includes('zenbook') || normQ.includes('tuf');
                 if (isLaptop) {
                     if (t.includes('macbook') || t.includes('xps') || t.includes('zenbook') || t.includes('laptop') || cat.includes('laptop')) score += 3000;
-                    else score -= 4000;
+                    else score -= 4500;
                 }
 
-                var isTablet = normQ.includes('ipad') || normQ.includes('may tinh bang') || normQ.includes('tab') || normQ.includes('matepad');
+                var isTablet = normQ.includes('ipad') || normQ.includes('máy tính bảng') || normQ.includes('tab') || normQ.includes('matepad');
                 if (isTablet) {
-                    if (t.includes('ipad') || t.includes('tab') || t.includes('matepad') || cat.includes('may tinh bang') || cat.includes('tablet')) score += 3000;
-                    else score -= 4000;
+                    if (t.includes('ipad') || t.includes('tab') || t.includes('matepad') || cat.includes('máy tính bảng') || cat.includes('tablet')) score += 3000;
+                    else score -= 4500;
                 }
 
-                var isWatch = normQ.includes('dong ho') || normQ.includes('watch');
+                var isWatch = normQ.includes('đồng hồ') || normQ.includes('watch');
                 if (isWatch) {
-                    if (t.includes('watch') || cat.includes('dong ho')) score += 3000;
-                    else score -= 4000;
+                    if (t.includes('watch') || cat.includes('đồng hồ')) score += 3000;
+                    else score -= 4500;
                 }
 
-                // F. Khớp token từ vựng
+                // Token matching (chỉ khớp Brand + Name + Category, KHÔNG khớp specs/promo)
                 var tokens = normQ.split(/\s+/);
                 tokens.forEach(function(tok) {
                     if (tok.length >= 2) {
                         if (normT.includes(tok)) score += 400 * tok.length;
-                        else if (cat.includes(tok)) score += 150 * tok.length;
-                        else if (specs.includes(tok)) score += 50 * tok.length;
+                        else if (normalizeSearchStr(cat).includes(tok)) score += 150 * tok.length;
                     }
                 });
 
@@ -7442,23 +7537,41 @@
                 }
             });
 
-            if (scored.length === 0) return null;
+            if (scored.length === 0) return { mode: 'none' };
             scored.sort(function(a, b) { return b.score - a.score; });
-            return scored[0].prod;
+
+            if (scored.length >= 2 && (scored[0].score - scored[1].score) <= 600) {
+                var topTie = scored.filter(function(item) { return (scored[0].score - item.score) <= 600; }).slice(0, 8);
+                return { mode: 'clarify', label: cleanQ, candidates: topTie.map(function(x) { return x.prod; }) };
+            }
+
+            return { mode: 'exact', product: scored[0].prod };
         }
 
-        function generateBotReply(q) {
-            var lower = q.toLowerCase();
+        function generateBotReply(q, exactProductName) {
+            var lower = (q || '').toLowerCase();
             var catalog = getCatalogProductsData();
 
             setTimeout(function() {
-                // 1. Tìm đúng DUY NHẤT 1 sản phẩm mà khách hàng yêu cầu
-                var exactProduct = findExactProductMatch(q, catalog);
+                // 1. Tìm sản phẩm theo yêu cầu
+                var res = resolveProductQuery(q, catalog, exactProductName);
 
-                if (exactProduct) {
-                    var replyText = 'Dạ em xin gửi tới quý khách thông tin giới thiệu và tư vấn chi tiết về <strong>' + exactProduct.name + '</strong> chính hãng phân phối tại CloudMart ạ:';
-                    replyText += createPriceCardHTML(exactProduct);
+                if (res.mode === 'exact' && res.product) {
+                    var replyText = 'Dạ em xin gửi tới quý khách thông tin giới thiệu và tư vấn chi tiết về đúng mẫu <strong>' + res.product.name + '</strong> chính hãng phân phối tại CloudMart ạ:';
+                    replyText += createPriceCardHTML(res.product);
                     appendBotMessage(replyText);
+                    return;
+                }
+
+                if (res.mode === 'clarify' && res.candidates && res.candidates.length > 0) {
+                    var clarifyHtml = 'Dạ từ khóa <strong>"' + (res.label || q).replace(/</g, '&lt;') + '"</strong> có nhiều phiên bản khác nhau. Quý khách muốn tìm hiểu <strong>đúng mẫu nào</strong> dưới đây để em tư vấn riêng mẫu đó ạ?';
+                    clarifyHtml += '<div class="chat-quick-pills" style="margin-top:8px;">';
+                    res.candidates.forEach(function(item) {
+                        var safeName = item.name.replace(/'/g, "\\'");
+                        clarifyHtml += '<span class="chat-pill" onclick="selectClarifiedProduct(\'' + safeName + '\')">' + item.name + '</span>';
+                    });
+                    clarifyHtml += '</div>';
+                    appendBotMessage(clarifyHtml);
                     return;
                 }
 
@@ -7472,9 +7585,9 @@
                 } else if (lower.includes('vietqr') || lower.includes('giảm 500k') || lower.includes('voucher') || lower.includes('khuyến mãi')) {
                     appendBotMessage('⚡ <strong>Ưu đãi VietQR 24/7:</strong><br>• Giảm ngay 500.000₫ khi quét mã VietQR Napas 247 qua App ngân hàng.<br>• Nhập mã voucher <code>CLOUDMART10</code> tại trang thanh toán để được giảm thêm 1.500.000₫!');
                 } else {
-                    appendBotMessage('Dạ quý khách đang muốn tìm hiểu mẫu sản phẩm nào ạ? Quý khách chỉ cần bấm nút <strong>"💬 Tư vấn chi tiết mẫu này"</strong> ngay trên thẻ của sản phẩm đó, hoặc nhập tên máy (ví dụ: <em>iPhone 16 Pro Max, S24 Ultra, Z Fold5, XPS 16...</em>), em sẽ giới thiệu đầy đủ thông số và giá chi tiết của đúng mẫu máy đó cho quý khách nhé!');
+                    appendBotMessage('Dạ em chưa tìm thấy mẫu sản phẩm khớp chính xác với yêu cầu trên ạ. Quý khách vui lòng nhập tên đầy đủ của sản phẩm (ví dụ: <em>iPhone 18 Pro Max, Samsung S24 Ultra, Z Fold5, MacBook Pro 16...</em>) hoặc bấm nút <strong>"💬 Tư vấn chi tiết mẫu này"</strong> ngay trên thẻ máy để em tư vấn đúng mẫu đó cho quý khách nhé!');
                 }
-            }, 300);
+            }, 250);
         }
 
         function setupQuickViewAskPrice() {
@@ -7485,7 +7598,7 @@
                     closeQuickView();
                     toggleChatWindow();
                     appendUserMessage('Cho mình xin báo giá chi tiết sản phẩm ' + name);
-                    generateBotReply('giá ' + name);
+                    generateBotReply('giá ' + name, name);
                 };
             }
         }
@@ -7526,7 +7639,7 @@
             var win = document.getElementById('chatWindow');
             if (win && !win.classList.contains('active')) win.classList.add('active');
             appendUserMessage('Báo giá chi tiết máy ' + name);
-            generateBotReply('giá ' + name);
+            generateBotReply('giá ' + name, name);
         }
 
         function filterCskhPriceTable(kw) {
@@ -7727,7 +7840,10 @@
                     <div class="chat-header-sub"><span style="width: 6px; height: 6px; border-radius: 50%; background: #4ade80;"></span> Trực tuyến • Báo giá tức thì</div>
                 </div>
             </div>
-            <button type="button" class="chat-header-close" onclick="toggleChatWindow()">✕</button>
+            <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" class="chat-header-close" onclick="clearChatHistory()" title="Xóa lịch sử chat" style="font-size:0.75rem;padding:4px 8px;width:auto;border-radius:8px;">🗑️ Mới</button>
+                <button type="button" class="chat-header-close" onclick="toggleChatWindow()">✕</button>
+            </div>
         </div>
 
         <!-- Quick Price Lookup Bar -->

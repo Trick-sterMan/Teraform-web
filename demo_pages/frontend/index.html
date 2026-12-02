@@ -865,7 +865,7 @@
 
             <div class="search-wrapper">
                 <span class="search-icon">🔍</span>
-                <input type="text" class="search-input" placeholder="Tìm kiếm iPhone 16, MacBook Pro M3, phụ kiện chính hãng...">
+                <input type="text" class="search-input" id="homeSearchInput" placeholder="Tìm kiếm iPhone 16, MacBook Pro M3, phụ kiện chính hãng..." onkeydown="if(event.key==='Enter'){ var v=this.value.trim(); if(v) window.location.href='/products/?q='+encodeURIComponent(v); }">
             </div>
 
             <nav class="nav-menu">
@@ -1591,7 +1591,7 @@
         <div style="background:linear-gradient(135deg,#064e3b,#059669); color:#fff; padding:0.9rem 1.1rem; display:flex; justify-content:space-between; align-items:center;">
             <div>
                 <div style="font-weight:800; font-size:0.95rem;">🤖 Trợ Lý Tư Vấn CloudMart</div>
-                <div style="font-size:0.72rem; color:#a7f3d0;">● Trực tuyến • Tra cứu đúng 114 sản phẩm</div>
+                <div style="font-size:0.72rem; color:#a7f3d0;">● Trực tuyến • Tra cứu đúng 124 sản phẩm</div>
             </div>
             <button type="button" onclick="toggleHomeCskh()" style="background:none;border:none;color:#fff;font-size:1.15rem;cursor:pointer;">✕</button>
         </div>
