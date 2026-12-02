@@ -44,7 +44,7 @@ NODE3_PORT   = 9444   # Web Support 2 (script này)
 MAIN_PORT    = 8443   # Web Chính (run_local_demo.py)
 
 MAIN_MAX_USERS         = 10    # Tối đa 10 người trên Web Chính; người thứ 11+ sang Web Support
-USER_SESSION_TTL       = 20.0  # Giây giữ phiên người dùng (hết hạn nếu đóng tab > 20s)
+USER_SESSION_TTL       = 45.0  # Giây giữ phiên người dùng (đủ thời gian quan sát trên trình duyệt & monitor)
 CHECK_INTERVAL         = 2.0   # Giây giữa các health check
 FAIL_THRESHOLD         = 2     # Số lần fail liên tiếp → loại khỏi pool
 RECOVER_THRESHOLD      = 2     # Số lần ok liên tiếp → thêm lại vào pool
@@ -115,14 +115,14 @@ class NodePool:
         supp_cnt = len(self._support_sessions)
         main_healthy = self._stats['Node-1 (Main)']['healthy']
 
-        is_overloaded = (main_cnt >= MAIN_MAX_USERS and supp_cnt > 0) or (not main_healthy) or (rps >= OVERLOAD_RPS_THRESHOLD)
+        is_overloaded = (main_cnt >= MAIN_MAX_USERS) or (supp_cnt > 0) or (not main_healthy) or (rps >= OVERLOAD_RPS_THRESHOLD)
         reason = []
         if not main_healthy:
             reason.append("Web chính đang bảo trì/sự cố")
         elif main_cnt >= MAIN_MAX_USERS:
-            reason.append(f"Web chính đã đầy ({main_cnt}/{MAIN_MAX_USERS} người)")
+            reason.append(f"Web chính đã đạt giới hạn ({main_cnt}/{MAIN_MAX_USERS} người)")
         if supp_cnt > 0:
-            reason.append(f"Đang chuyển {supp_cnt} người dư sang Web Support")
+            reason.append(f"Đã đẩy {supp_cnt} người dư sang Web Support")
         if rps >= OVERLOAD_RPS_THRESHOLD and main_cnt < MAIN_MAX_USERS:
             reason.append(f"Lưu lượng cao ({rps} req/s)")
         return is_overloaded, rps, " • ".join(reason), main_cnt, supp_cnt
@@ -430,17 +430,18 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
             return body_bytes
 
         node_name = node['name']
+        node_port = node['port']
         show_banner = is_overflow or is_overloaded
         init_display = 'flex' if show_banner else 'none'
         if is_overflow:
             init_msg = (
                 f"🔥 <b>WEB CHÍNH ĐANG QUÁ TẢI ({main_cnt}/{MAIN_MAX_USERS} người tối đa)</b> — "
-                f"Bạn đã được tự động chuyển sang <b>{node_name}</b> để tiếp tục truy cập mượt mà!"
+                f"Bạn đã được tự động đẩy sang đường link hỗ trợ <b>{node_name}</b> (port {node_port})!"
             )
         elif is_overloaded:
             init_msg = (
-                f"⚠️ <b>CẢNH BÁO QUÁ TẢI:</b> {reason} — "
-                f"Hệ thống đang chia số người dư sang Web Support (Bạn đang ở <b>{node_name}</b>)"
+                f"⚠️ <b>CẢNH BÁO QUÁ TẢI ({main_cnt}/{MAIN_MAX_USERS} người):</b> "
+                f"Web Chính đã đầy, hệ thống đang đẩy người dùng tiếp theo sang đường link hỗ trợ (Support-1: 9443, Support-2: 9444)!"
             )
         else:
             init_msg = ""
@@ -512,10 +513,10 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
         if (dot) dot.style.background = '#ef4444';
         if (banner && !dismissed) {{
           if (isOverflow) {{
-            text.innerHTML = '🔥 <b>WEB CHÍNH ĐÃ ĐẦY (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Bạn đang được hỗ trợ tại <b>{node_name}</b> để tránh quá tải!';
+            text.innerHTML = '🔥 <b>WEB CHÍNH ĐÃ QUÁ TẢI (' + st.main_users + '/' + st.main_max_users + ' người)</b> — Bạn đã được đẩy sang đường link hỗ trợ <b>{node_name}</b> (port {node_port})!';
           }} else {{
-            text.innerHTML = '⚠️ <b>CẢNH BÁO QUÁ TẢI:</b> ' + (st.overload_reason || 'Lưu lượng cao') +
-              ' — Đang điều hướng số người dư sang Web Support (Bạn đang ở <b>{node_name}</b>)';
+            text.innerHTML = '⚠️ <b>CẢNH BÁO QUÁ TẢI (' + st.main_users + '/' + st.main_max_users + ' người):</b> ' + (st.overload_reason || 'Lưu lượng cao') +
+              ' — Đang đẩy người dùng dư sang đường link hỗ trợ (Support-1: 9443, Support-2: 9444)';
           }}
           banner.style.display = 'flex';
         }}
@@ -707,6 +708,8 @@ def stats_printer_loop():
         main_max = st.get('main_max_users', MAIN_MAX_USERS)
         supp_u = st.get('support_users', 0)
         print(_clr(f"\n  [{_ts()}] 📊 Trạng thái tải (Web Chính: {main_u}/{main_max} người | Web Support: {supp_u} người):", 'cyan', 'bold'))
+        if st.get('is_overloaded'):
+            print(_clr(f"  🚨 CẢNH BÁO QUÁ TẢI: {st.get('overload_reason')} → Đã đẩy sang đường link hỗ trợ!", 'red', 'bold'))
         for name, info in st['nodes'].items():
             pct = round(info['req_total'] / total * 100)
             bar = '█' * (pct // 5) + '░' * (20 - pct // 5)

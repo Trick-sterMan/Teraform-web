@@ -26,7 +26,7 @@ NODE2_URL  = "https://localhost:9443"
 NODE3_URL  = "https://localhost:9444"
 STATS_URL  = f"{LB_URL}/lb-stats"
 
-REFRESH_SEC = 2
+REFRESH_SEC = 1
 
 # ─── Colors ───────────────────────────────────────────────────────────────────
 C = {
@@ -240,7 +240,7 @@ def stress_test(n):
 
     def send_one(idx):
         nonlocal errors
-        uid = f"stress-u-{int(time.time())}-{idx}"
+        uid = f"stress-u-{int(time.time() * 1000)}-{idx}"
         st, h, _, ms = fetch(LB_URL + '/', extra_headers={'X-Test-User': uid})
         with lock:
             if st:
@@ -267,6 +267,21 @@ def stress_test(n):
     if times:
         avg_ms = round(sum(times) / len(times))
         print(f"\n  {clr(f'Avg latency: {avg_ms}ms | Total: {total} ok / {errors} fail', 'dim')}")
+
+    support_reqs = sum(cnt for node, cnt in counts.items() if 'Support' in node)
+    stats = fetch_stats()
+    if stats and (stats.get('is_overloaded') or support_reqs > 0):
+        m_u = stats.get('main_users', 0)
+        m_max = stats.get('main_max_users', 10)
+        s_u = stats.get('support_users', 0)
+        print()
+        print(clr("  ┌─── 🚨 THÔNG BÁO QUÁ TẢI & CHUYỂN HƯỚNG ──────────────────────────┐", 'red', 'bold'))
+        print(clr("  │  ", 'red') + clr(f"🔥 Web Chính đã quá tải ({m_u}/{m_max} người tối đa)!", 'yellow', 'bold'))
+        print(clr("  │  ", 'red') + clr(f"→ Đã tự động đẩy {support_reqs} lượt truy cập ({s_u} phiên) sang Link Hỗ Trợ:", 'green', 'bold'))
+        print(clr("  │     • Node-2 (Support-1): https://localhost:9443/", 'cyan'))
+        print(clr("  │     • Node-3 (Support-2): https://localhost:9444/", 'magenta'))
+        print(clr("  │  ", 'red') + clr("🌐 Mở Tab ẩn danh (Cmd+Shift+N) vào https://localhost:7443/ để xem", 'dim'))
+        print(clr("  └───────────────────────────────────────────────────────────────────┘", 'red', 'bold'))
     print()
 
 # ─── Once ─────────────────────────────────────────────────────────────────────
