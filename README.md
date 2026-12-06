@@ -66,9 +66,3 @@ Mở các tab Terminal trong VS Code tại thư mục dự án:
 | **Giả lập Mạng Lõi & Cloud** | Tab 3 | `py scripts\run_cloud_emulator.py` | `python3 scripts/run_cloud_emulator.py` | `http://localhost:8090/` (và IP LAN Wi-Fi) |
 | **Theo dõi HA (Monitor)** | Tab 4 | `py scripts\ha_test.py monitor` | `python3 scripts/ha_test.py monitor` | Dashboard Terminal |
 | **Giả lập quá tải / tấn công** | Tab 5 | `py scripts\ha_test.py stress 20` | `python3 scripts/ha_test.py stress 20` | Kích hoạt ngưỡng >10 người & hiện 2 link Support |
-
-### 3. Giả lập Cloud bằng LocalStack (tùy chọn khi có Docker Desktop)
-```bash
-docker compose up -d
-terraform apply -var-file="cloud_emulation.tfvars.example"
-```
