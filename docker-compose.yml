@@ -1,0 +1,25 @@
+# ==============================================================================
+# GIẢ LẬP MÔI TRƯỜNG AWS CLOUD CỤC BỘ VỚI LOCALSTACK (DOCKER)
+# Phụ trách: Phạm Đinh Gia Bảo (Hạ tầng mạng lõi & Giả lập môi trường Cloud)
+# ==============================================================================
+# Cách dùng (khi máy đã cài Docker Desktop):
+#   1. Khởi chạy LocalStack: docker compose up -d
+#   2. Chạy Terraform vào Cloud giả lập:
+#      terraform apply -var="use_cloud_emulator=true"
+#   3. Dừng giả lập: docker compose down
+# ==============================================================================
+
+services:
+  localstack:
+    image: localstack/localstack:latest
+    container_name: ecommerce-cloud-emulator
+    ports:
+      - "4566:4566"            # Cổng API giả lập chính của AWS (EC2, VPC, ELBv2, ACM, Route53)
+      - "4510-4559:4510-4559"  # Dải cổng dịch vụ mở rộng
+    environment:
+      - SERVICES=ec2,elbv2,acm,route53,sts,iam
+      - DEBUG=1
+      - AWS_DEFAULT_REGION=ap-southeast-1
+      - PERSISTENCE=0
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"

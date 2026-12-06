@@ -12,8 +12,32 @@ terraform {
   }
 }
 
+variable "use_cloud_emulator" {
+  description = "Bat che do gia lap Cloud (LocalStack) de chay offline khong can the Visa"
+  type        = bool
+  default     = false
+}
+
+variable "cloud_emulator_endpoint" {
+  description = "Endpoint mac dinh cua LocalStack Cloud Emulator"
+  type        = string
+  default     = "http://localhost:4566"
+}
+
 provider "aws" {
-  region = var.aws_region
+  region                      = var.aws_region
+  access_key                  = var.use_cloud_emulator ? "test" : null
+  secret_key                  = var.use_cloud_emulator ? "test" : null
+  skip_credentials_validation = var.use_cloud_emulator
+  skip_metadata_api_check     = var.use_cloud_emulator
+  skip_requesting_account_id  = var.use_cloud_emulator
+
+  endpoints {
+    ec2     = var.use_cloud_emulator ? var.cloud_emulator_endpoint : null
+    elbv2   = var.use_cloud_emulator ? var.cloud_emulator_endpoint : null
+    acm     = var.use_cloud_emulator ? var.cloud_emulator_endpoint : null
+    route53 = var.use_cloud_emulator ? var.cloud_emulator_endpoint : null
+  }
 }
 
 # 1. Tạo mạng ảo VPC

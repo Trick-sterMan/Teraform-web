@@ -27,3 +27,6 @@ demo_pages/
 # Python cache
 __pycache__/
 *.py[cod]
+
+# Local runtime SSL certs & emulator state
+scripts/ssl/

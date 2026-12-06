@@ -1,0 +1,14 @@
+# ==============================================================================
+# CẤU HÌNH MẪU CHUYỂN ĐỔI GIỮA CLOUD GIẢ LẬP (LOCALSTACK) VÀ AWS THẬT
+# Phụ trách: Phạm Đinh Gia Bảo
+# ==============================================================================
+# - Để chạy giả lập LocalStack (offline, không cần thẻ Visa):
+#     terraform apply -var-file="cloud_emulation.tfvars.example"
+# - Để chạy lên AWS thật: đổi use_cloud_emulator = false
+# ==============================================================================
+
+aws_region              = "ap-southeast-1"
+project_name            = "ecommerce"
+instance_type           = "t2.micro"
+use_cloud_emulator      = true
+cloud_emulator_endpoint = "http://localhost:4566"

@@ -4,7 +4,7 @@ Dự án nhóm triển khai kiến trúc Application Load Balancer (ALB) định
 
 ---
 
-## 👥 Phân công nhiệm vụ thành viên (Cập nhật mới)
+## 👥 Phân công nhiệm vụ thành viên
 
 ### 1. Phạm Đinh Gia Bảo - Hạ tầng mạng lõi & Giả lập môi trường Cloud (Core Infra & Cloud Emulation)
 * **Mục tiêu:** Dựng bộ khung hệ thống mạng và thiết lập môi trường giả lập Cloud offline (không tốn chi phí thuê AWS).
@@ -17,7 +17,7 @@ Dự án nhóm triển khai kiến trúc Application Load Balancer (ALB) định
 * **Mục tiêu:** Đảm bảo an toàn thông tin với HTTPS và thiết kế cơ chế dự phòng Tính sẵn sàng cao (HA) khi Load Balancer gặp sự cố.
 * **Nhiệm vụ:**
   - Viết code vào file `security.tf` cấu hình chứng chỉ `SSL/TLS` (RSA 2048-bit, AWS ACM / Self-signed) gắn vào cổng 443 của ALB, thiết lập quy tắc tự động chuyển hướng HTTP (301 Redirect) sang HTTPS.
-  - Phụ trách nghiên cứu và triển khai giải pháp **Tính sẵn sàng cao (High Availability - HA)**: Cấu hình Load Balancer dự phòng (Secondary ALB) và cơ chế DNS Failover (Route 53) để khi Load Balancer chính bị lỗi thì hệ thống vẫn duy trì kết nối cho người dùng.
+  - Phụ trách nghiên cứu và triển khai giải pháp **Tính sẵn sàng cao (High Availability - HA)**: Cấu hình Load Balancer dự phòng (Secondary ALB) và cơ chế DNS Failover (Route 53) trong `ha.tf` để khi Load Balancer chính bị lỗi thì hệ thống vẫn duy trì kết nối cho người dùng.
   - Tổng hợp số liệu, xuất sơ đồ kiến trúc hạ tầng mạng, soạn thảo Báo cáo Word và Slide thuyết trình.
 
 ### 3. Huỳnh Nhật Hòa - Cụm máy chủ Backend & Giả lập Tấn công / Đánh sập máy chủ (Target Groups & Chaos Testing)
@@ -30,11 +30,45 @@ Dự án nhóm triển khai kiến trúc Application Load Balancer (ALB) định
 ---
 
 ## 📂 Cấu trúc thư mục dự án
-- `main.tf` — [Phạm Đinh Gia Bảo] Cấu hình VPC, Subnets, ALB, Listener Rules và môi trường Cloud.
+- `main.tf` — [Phạm Đinh Gia Bảo] Cấu hình VPC, Subnets, ALB, Listener Rules và chế độ Cloud Emulator.
+- `ha.tf` — [Ngô Khánh Hưng] Cấu hình Load Balancer dự phòng (Backup ALB), Route 53 Failover và Health Checks HA.
+- `security.tf` — [Ngô Khánh Hưng] Cấu hình SSL/TLS, HTTPS Redirect và Listener Rules cổng 443.
 - `targets.tf` — [Huỳnh Nhật Hòa] Cấu hình Target Groups, Health Checks và Backend EC2.
-- `security.tf` — [Ngô Khánh Hưng] Cấu hình SSL/TLS, HTTPS Redirect và tính năng HA Failover.
-- `variables.tf` — Khai báo các biến đầu vào dùng chung (region, CIDR, v.v.)
-- `outputs.tf` — Xuất các thông tin đầu ra quan trọng (DNS của ALB, ARN, v.v.)
-- `scripts/` — Chứa kịch bản User Data cài Nginx, công cụ chạy thử nghiệm (`run_local_demo.py`) và kịch bản mô phỏng sự cố đánh sập máy chủ.
+- `variables.tf` & `outputs.tf` — Khai báo biến dùng chung và xuất thông tin đầu ra.
+- `docker-compose.yml` & `cloud_emulation.tfvars.example` — [Phạm Đinh Gia Bảo] Cấu hình LocalStack giả lập AWS bằng Docker.
+- `scripts/` — Chứa kịch bản User Data cài Nginx và bộ công cụ giả lập chạy offline trên Windows & macOS:
+  - `run_cloud_emulator.py` — Cloud Network Console (cổng `8090`), kiểm thử Security Group & chia sẻ LAN.
+  - `run_local_demo.py` — Web Chính / ALB Chính (cổng `8443`).
+  - `run_ha_local.py` — Load Balancer HA (cổng `7443`) + 2 cổng Hỗ trợ dự phòng (`9443`, `9444`).
+  - `ha_test.py` — Giám sát HA (`monitor`) & giả lập tải/tấn công (`stress`).
 - `certs/` — Chứng chỉ SSL/TLS tự ký chuẩn UTF-8 phục vụ kiểm thử HTTPS.
 - `demo_pages/` — Mã nguồn giao diện HTML của 3 phân hệ thương mại điện tử.
+
+---
+
+## 🚀 Hướng dẫn chạy thử nghiệm (Không cần tài khoản AWS / Visa)
+
+### 1. Kiểm tra cú pháp Terraform (chung cho cả Windows & macOS)
+```bash
+git pull origin main
+terraform init -upgrade
+terraform validate
+```
+
+### 2. Chạy trên Windows (`py`) hoặc macOS (`python3`)
+
+Mở các tab Terminal trong VS Code tại thư mục dự án:
+
+| Vai trò | Terminal | Lệnh Windows | Lệnh macOS | Cổng truy cập |
+| :--- | :---: | :--- | :--- | :--- |
+| **Web Chính (Main)** | Tab 1 | `py scripts\run_local_demo.py` | `python3 scripts/run_local_demo.py` | `https://localhost:8443/` |
+| **HA Load Balancer & Support** | Tab 2 | `py scripts\run_ha_local.py` | `python3 scripts/run_ha_local.py` | `https://localhost:7443/` (và `9443`, `9444`) |
+| **Giả lập Mạng Lõi & Cloud** | Tab 3 | `py scripts\run_cloud_emulator.py` | `python3 scripts/run_cloud_emulator.py` | `http://localhost:8090/` (và IP LAN Wi-Fi) |
+| **Theo dõi HA (Monitor)** | Tab 4 | `py scripts\ha_test.py monitor` | `python3 scripts/ha_test.py monitor` | Dashboard Terminal |
+| **Giả lập quá tải / tấn công** | Tab 5 | `py scripts\ha_test.py stress 20` | `python3 scripts/ha_test.py stress 20` | Kích hoạt ngưỡng >10 người & hiện 2 link Support |
+
+### 3. Giả lập Cloud bằng LocalStack (tùy chọn khi có Docker Desktop)
+```bash
+docker compose up -d
+terraform apply -var-file="cloud_emulation.tfvars.example"
+```
