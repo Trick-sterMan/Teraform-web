@@ -75,7 +75,7 @@ Làm gì:
 Tab 2: py scripts\run_ha_local.py — Bộ Cân Bằng Tải & 2 Cổng Dự Phòng (Cổng 7443, 9443, 9444)
 Làm gì: Đây là "bộ não" quan trọng nhất của hệ thống:
 -Mở cổng 7443 làm điểm vào duy nhất cho khách truy cập.
-Chạy ngầm sẵn 2 máy chủ dự phòng ở cổng 9443 (Support 1) và 9444 (Support 2).
+-Chạy ngầm sẵn 2 máy chủ dự phòng ở cổng 9443 (Support 1) và 9444 (Support 2).
 -Tự kiểm tra sức khỏe mỗi 2 giây: Nếu Tab 1 bị sập hoặc quá 10 người, nó tự đẩy khách sang 9443/9444 và bật bảng thông báo đỏ trên web.
 
 Tab 3: py scripts\run_cloud_emulator.py — Màn hình Giả lập Mạng Lõi & Cloud (Cổng 8090)
