@@ -150,7 +150,7 @@ class NodePool:
         self._support_idx += 1
         return node
 
-    def assign_node(self, uid, is_asset=False):
+    def assign_node(self, uid, is_asset=False, is_probe=False):
         """
         Chọn node cho user `uid`.
         Trả về: (node_dict | None, is_overflow, is_overloaded, rps, reason, main_cnt, supp_cnt)
@@ -158,7 +158,8 @@ class NodePool:
         with self._lock:
             now = time.time()
             self._prune_sessions_locked(now)
-            self._req_history.append(now)
+            if not is_probe:
+                self._req_history.append(now)
 
             if not self._active:
                 return None, True, True, 0.0, "Tất cả server đều đang quá tải hoặc bảo trì", 0, 0
@@ -167,7 +168,7 @@ class NodePool:
             node = None
             is_overflow = False
 
-            # Nếu chỉ là request tải ảnh/CSS đi kèm và user chưa có session, không chiếm slot mới trên Main
+            # Nếu chỉ là request tải ảnh/CSS đi kèm hoặc health probe, không chiếm slot mới
             if uid in self._main_sessions and main_node:
                 self._main_sessions[uid] = now
                 node = main_node
@@ -179,7 +180,7 @@ class NodePool:
             else:
                 # Người dùng mới
                 if main_node and len(self._main_sessions) < MAIN_MAX_USERS:
-                    if not is_asset:
+                    if not is_asset and not is_probe:
                         self._main_sessions[uid] = now
                     node = main_node
                 else:
@@ -187,13 +188,14 @@ class NodePool:
                     node = self._next_support_node_locked() or main_node
                     if node and node['role'] == 'support':
                         is_overflow = True
-                        if not is_asset:
+                        if not is_asset and not is_probe:
                             self._support_sessions[uid] = {'node': node['name'], 'last_seen': now}
 
             if not node:
                 return None, True, True, 0.0, "Không có server khả dụng", len(self._main_sessions), len(self._support_sessions)
 
-            self._stats[node['name']]['req_total'] += 1
+            if not is_probe:
+                self._stats[node['name']]['req_total'] += 1
             is_overloaded, rps, reason, main_cnt, supp_cnt = self.get_overload_state_locked()
 
             if (main_cnt >= MAIN_MAX_USERS and supp_cnt > 0) or rps >= OVERLOAD_RPS_THRESHOLD:
@@ -535,8 +537,11 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
             path_only.startswith('/assets/')
             or any(path_only.endswith(ext) for ext in ('.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.woff2'))
         )
+        is_probe = (self.command == 'HEAD') or (self.headers.get('X-Health-Probe') == '1')
         uid, is_new_uid = self._get_uid_and_is_new()
-        node, is_overflow, is_overloaded, rps, reason, main_cnt, supp_cnt = pool.assign_node(uid, is_asset=is_asset)
+        node, is_overflow, is_overloaded, rps, reason, main_cnt, supp_cnt = pool.assign_node(
+            uid, is_asset=is_asset, is_probe=is_probe
+        )
         if node is None:
             self._send_overload_503()
             return

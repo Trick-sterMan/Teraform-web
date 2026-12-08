@@ -470,23 +470,23 @@ def build_overload_widget(
     </div>
   </div>
   <div id="cm-lb-links">
-    <a class="cm-portal-btn cm-portal-1" id="cm-backup-1" href="https://localhost:{node2_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{node2_port}');">
+    <a class="cm-portal-btn cm-portal-1" id="cm-backup-1" href="https://localhost:{node2_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://' + (window.location.hostname || 'localhost') + ':{node2_port}');">
       <div class="cm-portal-top">
         <span class="cm-portal-name"><span class="cm-portal-dot"></span>Cổng Hỗ Trợ 1</span>
         <span class="cm-port-chip">:{node2_port}</span>
       </div>
       <div class="cm-portal-bottom">
-        <span>localhost:{node2_port}</span>
+        <span class="cm-host-label" data-port="{node2_port}">localhost:{node2_port}</span>
         {active1_badge}
       </div>
     </a>
-    <a class="cm-portal-btn cm-portal-2" id="cm-backup-2" href="https://localhost:{node3_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{node3_port}');">
+    <a class="cm-portal-btn cm-portal-2" id="cm-backup-2" href="https://localhost:{node3_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://' + (window.location.hostname || 'localhost') + ':{node3_port}');">
       <div class="cm-portal-top">
         <span class="cm-portal-name"><span class="cm-portal-dot"></span>Cổng Hỗ Trợ 2</span>
         <span class="cm-port-chip">:{node3_port}</span>
       </div>
       <div class="cm-portal-bottom">
-        <span>localhost:{node3_port}</span>
+        <span class="cm-host-label" data-port="{node3_port}">localhost:{node3_port}</span>
         {active2_badge}
       </div>
     </a>
@@ -503,10 +503,15 @@ def build_overload_widget(
   const isOverflow = {'true' if is_overflow else 'false'};
   const isDirectMain = {'true' if is_direct_main else 'false'};
   const suffix = window.location.pathname + window.location.search;
+  const host = window.location.hostname || 'localhost';
   const b1 = document.getElementById('cm-backup-1');
   const b2 = document.getElementById('cm-backup-2');
-  if (b1) b1.href = 'https://localhost:{node2_port}' + suffix;
-  if (b2) b2.href = 'https://localhost:{node3_port}' + suffix;
+  if (b1) b1.href = 'https://' + host + ':{node2_port}' + suffix;
+  if (b2) b2.href = 'https://' + host + ':{node3_port}' + suffix;
+  document.querySelectorAll('.cm-host-label').forEach(el => {{
+    const p = el.getAttribute('data-port');
+    if (p) el.textContent = host + ':' + p;
+  }});
   const closeBtn = document.querySelector('#cm-lb-banner .cm-close');
   if (closeBtn) closeBtn.addEventListener('click', () => {{ dismissed = true; }});
   async function checkLb() {{
@@ -591,9 +596,19 @@ def build_backup_badge(node_name, node_port, lb_port=7443, peer_port=9444, peer_
 <div id="cm-backup-dock">
   <span class="cm-dock-dot"></span>
   <span>Cổng dự phòng: <b>{node_name}</b> (:{node_port})</span>
-  <a class="cm-dock-btn cm-dock-peer" href="https://localhost:{peer_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{peer_port}');">🟣 {peer_label} (:{peer_port})</a>
-  <a class="cm-dock-btn cm-dock-lb" id="cm-return-lb" href="https://localhost:{lb_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{lb_port}');">⚡ Về Cổng Chính (:{lb_port}) →</a>
+  <a class="cm-dock-btn cm-dock-peer" id="cm-dock-peer" href="https://localhost:{peer_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://' + (window.location.hostname || 'localhost') + ':{peer_port}');">🟣 {peer_label} (:{peer_port})</a>
+  <a class="cm-dock-btn cm-dock-lb" id="cm-return-lb" href="https://localhost:{lb_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://' + (window.location.hostname || 'localhost') + ':{lb_port}');">⚡ Về Cổng Chính (:{lb_port}) →</a>
 </div>
+<script>
+(function() {{
+  var host = window.location.hostname || 'localhost';
+  var suffix = window.location.pathname + window.location.search;
+  var p = document.getElementById('cm-dock-peer');
+  var r = document.getElementById('cm-return-lb');
+  if (p) p.href = 'https://' + host + ':{peer_port}' + suffix;
+  if (r) r.href = 'https://' + host + ':{lb_port}' + suffix;
+}})();
+</script>
 """
 
 
