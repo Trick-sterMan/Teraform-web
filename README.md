@@ -66,3 +66,27 @@ Mở các tab Terminal trong VS Code tại thư mục dự án:
 | **Giả lập Mạng Lõi & Cloud** | Tab 3 | `py scripts\run_cloud_emulator.py` | `python3 scripts/run_cloud_emulator.py` | `http://localhost:8090/` (và IP LAN Wi-Fi) |
 | **Theo dõi HA (Monitor)** | Tab 4 | `py scripts\ha_test.py monitor` | `python3 scripts/ha_test.py monitor` | Dashboard Terminal |
 | **Giả lập quá tải / tấn công** | Tab 5 | `py scripts\ha_test.py stress 20` | `python3 scripts/ha_test.py stress 20` | Kích hoạt ngưỡng >10 người & hiện 2 link Support |
+
+Tab 1: py scripts\run_local_demo.py — Máy chủ Web Chính (Cổng 8443)
+Làm gì:
+ -Chạy trang web bán hàng chính (Node-1), xử lý cả 3 trang: Trang chủ (/), Sản phẩm (/products/), Thanh toán (/checkout/).
+-Khi nào đụng tới: Khi muốn giả lập sập web chính để thử tính năng dự phòng HA, bạn sang Tab này bấm Ctrl + C tắt nó đi.
+
+Tab 2: py scripts\run_ha_local.py — Bộ Cân Bằng Tải & 2 Cổng Dự Phòng (Cổng 7443, 9443, 9444)
+Làm gì: Đây là "bộ não" quan trọng nhất của hệ thống:
+-Mở cổng 7443 làm điểm vào duy nhất cho khách truy cập.
+Chạy ngầm sẵn 2 máy chủ dự phòng ở cổng 9443 (Support 1) và 9444 (Support 2).
+-Tự kiểm tra sức khỏe mỗi 2 giây: Nếu Tab 1 bị sập hoặc quá 10 người, nó tự đẩy khách sang 9443/9444 và bật bảng thông báo đỏ trên web.
+
+Tab 3: py scripts\run_cloud_emulator.py — Màn hình Giả lập Mạng Lõi & Cloud (Cổng 8090)
+Làm gì: Mở giao diện Cloud Console (http://localhost:8090/) để:
+-Vẽ sơ đồ mạng VPC (10.0.0.0/16), 2 Subnet, Load Balancer và 3 EC2 đọc từ code Terraform.
+-Cho phép bấm kiểm thử tường lửa (Security Group) xem cổng nào được mở (443, 80), cổng nào bị chặn (22, vào thẳng EC2).
+-In sẵn IP Wi-Fi thật để máy khác kết nối chung.
+
+Tab 4: py scripts\ha_test.py monitor — Bảng Theo Dõi Trạng Thái HA
+Làm gì: Hiện bảng thống kê trực tiếp trên Terminal để nhìn thấy:
+-Có bao nhiêu người đang vào Web Chính (x/10 người) và Web Support.
+-Máy chủ nào đang ONLINE (xanh) hay OFFLINE (đỏ).
+
+tấn cong:py scripts\attack_max.py
