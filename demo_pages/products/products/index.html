@@ -1200,7 +1200,7 @@
                     Siêu Thị Công Nghệ <span class="gradient-text">Đỉnh Cao 2026</span>
                 </h1>
                 <p class="products-hero-sub">
-                    Trải nghiệm 114+ siêu phẩm công nghệ đột phá: <strong>iPhone 18 Fold Duo</strong> màn gập không nếp gấp, <strong>Galaxy S25 Ultra AI</strong>, <strong>MacBook Pro M3 Max</strong>. Cam kết 100% chính hãng VN/A, bảo hành 1 đổi 1 và giao hỏa tốc 2H.
+                    Trải nghiệm 124 siêu phẩm công nghệ đột phá: <strong>iPhone 18 Fold Duo</strong> màn gập không nếp gấp, <strong>Galaxy S25 Ultra AI</strong>, <strong>MacBook Pro M3 Max</strong>. Cam kết 100% chính hãng VN/A, bảo hành 1 đổi 1 và giao hỏa tốc 2H.
                 </p>
                 <div class="products-hero-stats">
                     <div class="hero-stat-box">
@@ -1269,6 +1269,24 @@
             </div>
 
             <div class="filter-group">
+                <div class="filter-group-title">Loại Thiết Bị</div>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="phone" checked onchange="filterProducts()"> 📱 Điện thoại Smartphone</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="laptop" checked onchange="filterProducts()"> 💻 Laptop & MacBook</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="tablet" checked onchange="filterProducts()"> 📲 Máy tính bảng (iPad / Tab)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="audio" checked onchange="filterProducts()"> 🎧 Tai nghe & Loa Bluetooth</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="watch_acc" checked onchange="filterProducts()"> ⌚ Đồng hồ, Gaming & Màn hình</label>
+            </div>
+
+            <div class="filter-group">
+                <div class="filter-group-title">Khoảng Giá</div>
+                <label class="filter-option"><input type="radio" name="priceRange" value="all" checked onchange="filterProducts()"> Tất cả mức giá</label>
+                <label class="filter-option"><input type="radio" name="priceRange" value="under10" onchange="filterProducts()"> Dưới 10 triệu</label>
+                <label class="filter-option"><input type="radio" name="priceRange" value="10to25" onchange="filterProducts()"> Từ 10 - 25 triệu</label>
+                <label class="filter-option"><input type="radio" name="priceRange" value="25to40" onchange="filterProducts()"> Từ 25 - 40 triệu</label>
+                <label class="filter-option"><input type="radio" name="priceRange" value="over40" onchange="filterProducts()"> Trên 40 triệu</label>
+            </div>
+
+            <div class="filter-group">
                 <div class="filter-group-title">Hình thức thanh toán hỗ trợ</div>
                 <label class="filter-option"><input type="checkbox" checked disabled> ⚡ Quét mã VietQR 24/7</label>
                 <label class="filter-option"><input type="checkbox" checked disabled> 💳 Trả góp 0% thẻ tín dụng</label>
@@ -1279,13 +1297,13 @@
         <!-- Product Listing Content -->
         <main class="catalog-main">
             <div class="toolbar-card">
-                <div class="results-count">Hiển thị <strong id="productCount">114</strong> sản phẩm công nghệ nổi bật</div>
+                <div class="results-count">Hiển thị <strong id="productCount">124</strong> sản phẩm công nghệ nổi bật</div>
                 <div>
                     <label style="font-size: 0.85rem; color: var(--text-muted); margin-right: 0.5rem;">Sắp xếp theo:</label>
-                    <select class="sort-select">
-                        <option>Bán chạy nhất</option>
-                        <option>Giá: Từ cao đến thấp</option>
-                        <option>Giá: Từ thấp đến cao</option>
+                    <select class="sort-select" id="sortSelect" onchange="sortProducts(this.value)">
+                        <option value="featured">Bán chạy nhất</option>
+                        <option value="desc">Giá: Từ cao đến thấp</option>
+                        <option value="asc">Giá: Từ thấp đến cao</option>
                     </select>
                 </div>
             </div>
@@ -1294,15 +1312,15 @@
             <div class="brand-nav-bar">
                 <span class="brand-nav-label">Lọc nhanh theo hãng:</span>
                 <div class="brand-nav-pills">
-                    <button type="button" class="brand-nav-pill active" onclick="selectBrandTab('all', this)">Tất cả (114)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Apple', this)">🍏 Apple (27)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Samsung', this)">🌌 Samsung (21)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Sony', this)">🎧 Sony (12)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Dell', this)">💻 Dell (11)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('ASUS', this)">⚡ ASUS ROG (12)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('OPPO', this)">🟢 OPPO (11)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Huawei', this)">🔴 Huawei (10)</button>
-                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Realme', this)">🟡 Celmi / Realme (10)</button>
+                    <button type="button" class="brand-nav-pill active" onclick="selectBrandTab('all', this)">Tất cả (124)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Apple', this)">🍏 Apple (30)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Samsung', this)">🌌 Samsung (22)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Sony', this)">🎧 Sony (13)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Dell', this)">💻 Dell (12)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('ASUS', this)">⚡ ASUS ROG (13)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('OPPO', this)">🟢 OPPO (12)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Huawei', this)">🔴 Huawei (11)</button>
+                    <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Realme', this)">🟡 Celmi / Realme (11)</button>
                 </div>
             </div>
 
@@ -6567,24 +6585,110 @@
             }
         }
 
+        function getCardPriceNumber(card) {
+            var priceEl = card.querySelector('.current-price');
+            if (!priceEl) return 0;
+            return parseInt(priceEl.innerText.replace(/[^0-9]/g, ''), 10) || 0;
+        }
+
+        function getCardDeviceCategory(card) {
+            var nameEl = card.querySelector('.product-name');
+            var catEl = card.querySelector('.product-category');
+            var tName = nameEl ? nameEl.innerText.toLowerCase() : '';
+            var tCat = catEl ? catEl.innerText.toLowerCase() : '';
+
+            if (
+                tName.includes('tai nghe') || tName.includes('airpods') || tName.includes('buds') ||
+                tName.includes('xm5') || tName.includes('ult wear') || tName.includes('ult field') ||
+                tName.includes('freebuds') || tName.includes('enco') || tName.includes('wh-1000') ||
+                tName.includes('wf-1000') || tName.includes('loa ')
+            ) {
+                return 'audio';
+            }
+            if (tName.includes('ipad') || tName.includes('tab ') || tName.includes('matepad') || tName.includes('pad 2') || tCat.includes('máy tính bảng')) {
+                return 'tablet';
+            }
+            if (
+                tName.includes('macbook') || tName.includes('xps') || tName.includes('zenbook') ||
+                tName.includes('zephyrus') || tName.includes('tuf') || tName.includes('vivobook') ||
+                tName.includes('alienware') || tName.includes('latitude') || tName.includes('inspiron') ||
+                tName.includes('book4') || tCat.includes('laptop') || tCat.includes('ultrabook')
+            ) {
+                return 'laptop';
+            }
+            if (
+                tName.includes('watch') || tName.includes('ring') || tName.includes('mac mini') ||
+                tName.includes('imac') || tName.indexOf('màn hình') === 0 || tName.includes('playstation') ||
+                tName.includes('ps5') || tName.includes('dualsense') || tName.includes('vr2') ||
+                tName.includes('máy ảnh') || tName.includes('alpha') || tName.includes('zv-e10') ||
+                tName.includes('ally x') || tName.includes('bàn phím') || tName.includes('azoth')
+            ) {
+                return 'watch_acc';
+            }
+            return 'phone';
+        }
+
+        function cardMatchesPriceRange(price, rangeVal) {
+            if (!rangeVal || rangeVal === 'all') return true;
+            if (rangeVal === 'under10') return price < 10000000;
+            if (rangeVal === '10to25') return price >= 10000000 && price <= 25000000;
+            if (rangeVal === '25to40') return price > 25000000 && price <= 40000000;
+            if (rangeVal === 'over40') return price > 40000000;
+            return true;
+        }
+
+        function sortProducts(mode) {
+            document.querySelectorAll('.brand-section .product-grid').forEach(function(grid) {
+                var cards = Array.prototype.slice.call(grid.querySelectorAll('.product-card'));
+                cards.forEach(function(card, idx) {
+                    if (!card.hasAttribute('data-orig-idx')) {
+                        card.setAttribute('data-orig-idx', String(idx));
+                    }
+                });
+                cards.sort(function(a, b) {
+                    if (mode === 'desc') {
+                        return getCardPriceNumber(b) - getCardPriceNumber(a);
+                    }
+                    if (mode === 'asc') {
+                        return getCardPriceNumber(a) - getCardPriceNumber(b);
+                    }
+                    return parseInt(a.getAttribute('data-orig-idx'), 10) - parseInt(b.getAttribute('data-orig-idx'), 10);
+                });
+                cards.forEach(function(card) { grid.appendChild(card); });
+            });
+        }
+
         function filterProducts() {
-            var checkboxes = document.querySelectorAll('.brand-cb');
             var selectedBrands = [];
-            checkboxes.forEach(function(cb) {
+            document.querySelectorAll('.brand-cb').forEach(function(cb) {
                 if (cb.checked) selectedBrands.push(cb.value);
             });
 
+            var selectedCats = [];
+            document.querySelectorAll('.cat-cb').forEach(function(cb) {
+                if (cb.checked) selectedCats.push(cb.value);
+            });
+
+            var priceRadio = document.querySelector('input[name="priceRange"]:checked');
+            var priceRange = priceRadio ? priceRadio.value : 'all';
+
+            var searchEl = document.getElementById('searchInput');
+            var rawKw = searchEl ? searchEl.value.trim() : '';
+
             var visibleCount = 0;
-            // Duyệt từng brand section
             document.querySelectorAll('.brand-section').forEach(function(section) {
                 var brand = section.getAttribute('data-brand');
-                var brandMatch = selectedBrands.includes(brand);
+                var brandMatch = rawKw ? true : selectedBrands.includes(brand);
 
                 var cardsInSection = section.querySelectorAll('.product-card');
                 var visibleInBrand = 0;
 
                 cardsInSection.forEach(function(card) {
-                    if (brandMatch) {
+                    var catOk = selectedCats.length === 0 ? false : selectedCats.includes(getCardDeviceCategory(card));
+                    var priceOk = cardMatchesPriceRange(getCardPriceNumber(card), priceRange);
+                    var searchOk = rawKw ? cardMatchesSearch(card, rawKw) : true;
+
+                    if (brandMatch && catOk && priceOk && searchOk) {
                         card.style.display = 'flex';
                         visibleInBrand++;
                         visibleCount++;
@@ -6593,20 +6697,25 @@
                     }
                 });
 
-                // Nếu mục hãng có ít nhất 1 sản phẩm hiển thị thì hiện mục, ngược lại ẩn cả mục
-                if (visibleInBrand > 0) {
-                    section.style.display = 'flex';
-                } else {
-                    section.style.display = 'none';
-                }
+                section.style.display = (visibleInBrand > 0) ? 'flex' : 'none';
             });
 
-            document.getElementById('productCount').innerText = visibleCount;
+            var cntEl = document.getElementById('productCount');
+            if (cntEl) cntEl.innerText = visibleCount;
         }
 
         function resetFilters() {
             document.querySelectorAll('.brand-cb').forEach(function(cb) { cb.checked = true; });
-            document.getElementById('searchInput').value = '';
+            document.querySelectorAll('.cat-cb').forEach(function(cb) { cb.checked = true; });
+            var allPrice = document.querySelector('input[name="priceRange"][value="all"]');
+            if (allPrice) allPrice.checked = true;
+            var sortEl = document.getElementById('sortSelect');
+            if (sortEl) {
+                sortEl.value = 'featured';
+                sortProducts('featured');
+            }
+            var searchEl = document.getElementById('searchInput');
+            if (searchEl) searchEl.value = '';
             document.querySelectorAll('.brand-nav-pill').forEach(function(p, idx) {
                 if (idx === 0) p.classList.add('active'); else p.classList.remove('active');
             });
@@ -6673,35 +6782,7 @@
         }
 
         function searchFilter() {
-            var rawKw = document.getElementById('searchInput').value.trim();
-            if (!rawKw) {
-                filterProducts();
-                return;
-            }
-            var visibleCount = 0;
-
-            document.querySelectorAll('.brand-section').forEach(function(section) {
-                var cardsInSection = section.querySelectorAll('.product-card');
-                var visibleInBrand = 0;
-
-                cardsInSection.forEach(function(card) {
-                    if (cardMatchesSearch(card, rawKw)) {
-                        card.style.display = 'flex';
-                        visibleInBrand++;
-                        visibleCount++;
-                    } else {
-                        card.style.display = 'none';
-                    }
-                });
-
-                if (visibleInBrand > 0) {
-                    section.style.display = 'flex';
-                } else {
-                    section.style.display = 'none';
-                }
-            });
-
-            document.getElementById('productCount').innerText = visibleCount;
+            filterProducts();
         }
     
         // ==============================================================
@@ -6932,6 +7013,24 @@
         function saveWishlist(list) {
             localStorage.setItem('cloudmart_wishlist', JSON.stringify(list));
             updateWishlistBadges();
+            // Tự đồng bộ chính xác tổng số thẻ sản phẩm và badge hãng
+            var allCardsCount = document.querySelectorAll('.product-card').length;
+            var pCnt = document.getElementById('productCount');
+            if (pCnt) pCnt.innerText = allCardsCount;
+            document.querySelectorAll('.brand-section').forEach(function(sec) {
+                var b = sec.getAttribute('data-brand');
+                var c = sec.querySelectorAll('.product-card').length;
+                var badge = sec.querySelector('.brand-count-badge');
+                if (badge) badge.innerText = c + ' sản phẩm';
+                document.querySelectorAll('.brand-nav-pill').forEach(function(pill) {
+                    var oc = pill.getAttribute('onclick') || '';
+                    if (oc.includes("'all'")) {
+                        pill.innerText = 'Tất cả (' + allCardsCount + ')';
+                    } else if (oc.includes("'" + b + "'")) {
+                        pill.innerText = pill.innerText.replace(/\(\d+\)/, '(' + c + ')');
+                    }
+                });
+            });
         }
 
         function updateWishlistBadges() {
