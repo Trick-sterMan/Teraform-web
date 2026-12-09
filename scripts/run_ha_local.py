@@ -43,7 +43,7 @@ from cloudmart_sync import (
     inject_before_body_end,
     build_overload_widget,
     build_backup_badge,
-    handle_state_request,
+    route_api_request,
 )
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
@@ -370,8 +370,7 @@ def make_node_handler(node_name, node_port):
         _port = node_port
 
         def do_GET(self):
-            if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
-                handle_state_request(self, 'GET')
+            if route_api_request(self, self.path, 'GET'):
                 return
             fp = resolve_path(self.path)
             if fp.is_dir():
@@ -409,8 +408,7 @@ def make_node_handler(node_name, node_port):
             self.wfile.write(data)
 
         def do_POST(self):
-            if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
-                handle_state_request(self, 'POST')
+            if route_api_request(self, self.path, 'POST'):
                 return
             self.send_error(404)
 
@@ -432,19 +430,16 @@ def make_node_handler(node_name, node_port):
 class LBHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
-        # Endpoint stats & shared cart sync
-        path_only = self.path.split('?')[0].rstrip('/')
-        if path_only == '/lb-stats':
+        # Endpoint stats & shared APIs (Auth, Orders, State)
+        if self.path.split('?')[0].rstrip('/') == '/lb-stats':
             self._send_stats()
             return
-        if path_only == '/api/shared-state':
-            handle_state_request(self, 'GET')
+        if route_api_request(self, self.path, 'GET'):
             return
         self._proxy()
 
     def do_POST(self):
-        if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
-            handle_state_request(self, 'POST')
+        if route_api_request(self, self.path, 'POST'):
             return
         self.send_error(404)
 
@@ -525,6 +520,8 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
             c = SimpleCookie()
             try:
                 c.load(raw_cookie)
+                if 'cm_user' in c and c['cm_user'].value:
+                    return 'user:' + c['cm_user'].value, False
                 if 'cm_uid' in c and c['cm_uid'].value:
                     return c['cm_uid'].value, False
             except Exception:

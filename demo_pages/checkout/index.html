@@ -1199,6 +1199,23 @@
                     finalTotal: totalVal
                 };
 
+                try {
+                    var authRaw = localStorage.getItem('cloudmart_auth');
+                    var authObj = authRaw ? JSON.parse(authRaw) : null;
+                    if (authObj && authObj.user && authObj.user.id) {
+                        lastCompletedOrder.userId = authObj.user.id;
+                    }
+                    var localOrders = JSON.parse(localStorage.getItem('cloudmart_orders') || '[]');
+                    localOrders.unshift(lastCompletedOrder);
+                    localStorage.setItem('cloudmart_orders', JSON.stringify(localOrders.slice(0, 30)));
+                    fetch('/api/orders', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(lastCompletedOrder),
+                        keepalive: true
+                    }).catch(function() {});
+                } catch (e) {}
+
                 localStorage.removeItem('cloudmart_cart');
                 localStorage.setItem('cloudmart_cart_user_cleared', 'true');
 

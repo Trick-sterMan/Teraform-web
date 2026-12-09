@@ -19,7 +19,7 @@ from pathlib import Path
 from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent))
-from cloudmart_sync import inject_head_sync, inject_before_body_end, build_overload_widget, handle_state_request
+from cloudmart_sync import inject_head_sync, inject_before_body_end, build_overload_widget, route_api_request
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 PORT      = 8443
@@ -151,12 +151,10 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        path_only = self.path.split('?')[0].rstrip('/')
-        if path_only == '/lb-stats':
+        if self.path.split('?')[0].rstrip('/') == '/lb-stats':
             self._send_lb_stats_proxy()
             return
-        if path_only == '/api/shared-state':
-            handle_state_request(self, 'GET')
+        if route_api_request(self, self.path, 'GET'):
             return
         fp = self._resolve()
         if fp.is_dir():
@@ -167,8 +165,7 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
         self._send_file(fp)
 
     def do_POST(self):
-        if self.path.split('?')[0].rstrip('/') == '/api/shared-state':
-            handle_state_request(self, 'POST')
+        if route_api_request(self, self.path, 'POST'):
             return
         self.send_error(404)
 

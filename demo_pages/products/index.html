@@ -7157,16 +7157,74 @@
             document.getElementById('trackingModal').classList.remove('active');
         }
 
-        function checkOrderStatus() {
+        async function checkOrderStatus() {
             var input = document.getElementById('trackInput').value.trim();
             if (!input) {
                 alert('Vui lòng nhập mã đơn hàng hoặc số điện thoại.');
                 return;
             }
-            var cleanCode = input.toUpperCase();
-            if (!cleanCode.startsWith('#')) cleanCode = '#' + cleanCode;
-            document.getElementById('trackCodeDisplay').innerText = cleanCode;
-            showToast('✓ Đã tải dữ liệu vận chuyển cho đơn hàng ' + cleanCode);
+            var qClean = input.replace(/^#/, '').trim();
+            var matchedOrder = null;
+
+            try {
+                var res = await fetch('/api/orders?code=' + encodeURIComponent(qClean), { cache: 'no-store' });
+                if (res.ok) {
+                    var data = await res.json();
+                    if (data && Array.isArray(data.orders) && data.orders.length > 0) {
+                        matchedOrder = data.orders[0];
+                    }
+                }
+            } catch (e) {}
+
+            if (!matchedOrder) {
+                try {
+                    var localOrders = JSON.parse(localStorage.getItem('cloudmart_orders') || '[]');
+                    matchedOrder = localOrders.find(function(o) {
+                        return String(o.code || '').toUpperCase() === qClean.toUpperCase() || String(o.phone || '') === qClean;
+                    }) || null;
+                } catch (e) {}
+            }
+
+            var metaBox = document.getElementById('trackOrderMeta');
+            var timelineEl = document.querySelector('#trackResult .track-timeline');
+            var badgeEl = document.getElementById('trackBadgeText');
+            var codeEl = document.getElementById('trackCodeDisplay');
+
+            if (!matchedOrder) {
+                if (codeEl) codeEl.innerText = '#' + qClean.toUpperCase();
+                if (badgeEl) {
+                    badgeEl.innerText = '❌ Không tìm thấy đơn hàng';
+                    badgeEl.style.background = '#fef2f2';
+                    badgeEl.style.color = '#dc2626';
+                }
+                if (metaBox) {
+                    metaBox.innerHTML = '<div style="color:#b91c1c;font-weight:700;">Không tìm thấy đơn hàng khớp với mã hoặc SĐT "' + qClean.replace(/</g, '&lt;') + '". Hãy kiểm tra lại mã đơn vừa đặt (ví dụ: CMD8899).</div>';
+                    metaBox.style.display = 'block';
+                }
+                if (timelineEl) timelineEl.style.display = 'none';
+                showToast('❌ Không tìm thấy đơn hàng #' + qClean.toUpperCase());
+                return;
+            }
+
+            if (codeEl) codeEl.innerText = '#' + matchedOrder.code;
+            if (badgeEl) {
+                badgeEl.innerText = '⚡ ' + (matchedOrder.status || 'Đang Giao Nhanh (2H)');
+                badgeEl.style.background = '#ecfdf5';
+                badgeEl.style.color = '#059669';
+            }
+            if (timelineEl) timelineEl.style.display = '';
+            if (metaBox) {
+                var itemNames = (matchedOrder.items || []).map(function(it) {
+                    return it.name + (it.storage ? ' (' + it.storage + ')' : '') + ' ×' + (it.qty || 1);
+                }).join(', ');
+                metaBox.innerHTML =
+                    '<div><strong>Khách hàng:</strong> ' + (matchedOrder.name || 'Khách CloudMart') + ' (' + (matchedOrder.phone || '') + ')</div>' +
+                    '<div><strong>Giao tới:</strong> ' + (matchedOrder.address || '') + '</div>' +
+                    '<div><strong>Sản phẩm:</strong> ' + (itemNames || 'Đơn hàng CloudMart') + '</div>' +
+                    '<div><strong>Tổng thanh toán:</strong> <strong style="color:#059669;">' + (matchedOrder.finalTotal || '') + '</strong> • ' + (matchedOrder.method || '') + '</div>';
+                metaBox.style.display = 'block';
+            }
+            showToast('✓ Đã tải đơn hàng #' + matchedOrder.code);
         }
 
         // Tự động khởi tạo Wishlist & Drawer khi tải trang
@@ -7880,8 +7938,9 @@
                         <div style="font-size: 0.75rem; color: #64748b;">Mã vận đơn:</div>
                         <strong id="trackCodeDisplay" style="color: #7c3aed; font-size: 1rem;">#CMD8899</strong>
                     </div>
-                    <span style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 800; padding: 0.3rem 0.65rem; border-radius: 20px;">⚡ Đang Giao Nhanh (2H)</span>
+                    <span id="trackBadgeText" style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 800; padding: 0.3rem 0.65rem; border-radius: 20px;">⚡ Đang Giao Nhanh (2H)</span>
                 </div>
+                <div id="trackOrderMeta" style="display: none; font-size: 0.8rem; color: #334155; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem; margin-bottom: 1rem; line-height: 1.55;"></div>
 
                 <div class="track-timeline">
                     <div class="track-step done">
