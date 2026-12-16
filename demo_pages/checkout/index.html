@@ -310,19 +310,19 @@
                 <div class="form-grid">
                     <div class="form-group full">
                         <label class="form-label">Họ và tên người nhận *</label>
-                        <input type="text" class="form-input" id="custName" value="Huỳnh Nhật Hòa">
+                        <input type="text" class="form-input" id="custName" value="" placeholder="Nhập họ và tên người nhận (VD: Nguyễn Văn A)" autocomplete="name">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Số điện thoại *</label>
-                        <input type="text" class="form-input" id="custPhone" value="0912 345 678">
+                        <input type="text" class="form-input" id="custPhone" value="" placeholder="Nhập số điện thoại (VD: 0912 345 678)" autocomplete="tel">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Email nhận hóa đơn điện tử *</label>
-                        <input type="email" class="form-input" id="custEmail" value="hoahuynh@example.com">
+                        <input type="email" class="form-input" id="custEmail" value="" placeholder="Nhập email nhận hóa đơn (VD: email@example.com)" autocomplete="email">
                     </div>
                     <div class="form-group full">
                         <label class="form-label">Địa chỉ giao hàng (Số nhà, tên đường, phường/xã) *</label>
-                        <input type="text" class="form-input" id="custAddress" value="Khu Công Nghệ Cao, TP. Thủ Đức, TP. Hồ Chí Minh">
+                        <input type="text" class="form-input" id="custAddress" value="" placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/TP..." autocomplete="street-address">
                     </div>
                 </div>
 
@@ -595,11 +595,11 @@
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                     <span style="color: #64748b;">Khách hàng:</span>
-                    <strong id="mCustName">Huỳnh Nhật Hòa</strong>
+                    <strong id="mCustName">—</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                     <span style="color: #64748b;">Số điện thoại:</span>
-                    <strong id="mCustPhone">0912 345 678</strong>
+                    <strong id="mCustPhone">—</strong>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                     <span style="color: #64748b;">Phương thức:</span>
@@ -659,9 +659,9 @@
         <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; font-size: 0.85rem;">
             <div>
                 <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.5rem; color: #1e293b;">Thông Tin Khách Hàng:</h4>
-                <p style="margin: 0.2rem 0;">• Họ và tên: <strong id="recCustName">Huỳnh Nhật Hòa</strong></p>
-                <p style="margin: 0.2rem 0;">• Số điện thoại: <strong id="recCustPhone">0912 345 678</strong></p>
-                <p style="margin: 0.2rem 0;">• Địa chỉ nhận hàng: <span id="recCustAddress">Khu Công Nghệ Cao, TP. Thủ Đức, TP. Hồ Chí Minh</span></p>
+                <p style="margin: 0.2rem 0;">• Họ và tên: <strong id="recCustName">—</strong></p>
+                <p style="margin: 0.2rem 0;">• Số điện thoại: <strong id="recCustPhone">—</strong></p>
+                <p style="margin: 0.2rem 0;">• Địa chỉ nhận hàng: <span id="recCustAddress">—</span></p>
             </div>
             <div>
                 <h4 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.5rem; color: #1e293b;">Thông Tin Thanh Toán:</h4>
@@ -713,7 +713,7 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-size: 0.85rem; margin-top: 2rem; padding-top: 1rem; border-top: 1px dashed #cbd5e1;">
             <div>
                 <p style="font-weight: 700; margin-bottom: 4rem;">NGƯỜI MUA HÀNG<br><span style="font-size:0.75rem; font-weight:normal; color:#64748b;">(Ký, ghi rõ họ tên)</span></p>
-                <p style="font-weight: 700;" id="recBuyerSignature">Huỳnh Nhật Hòa</p>
+                <p style="font-weight: 700;" id="recBuyerSignature">—</p>
             </div>
             <div>
                 <p style="font-weight: 700; margin-bottom: 2rem;">ĐẠI DIỆN CLOUDMART E-COMMERCE<br><span style="font-size:0.75rem; font-weight:normal; color:#64748b;">(Ký số điện tử an toàn)</span></p>
@@ -1115,10 +1115,11 @@
 
             var name = document.getElementById('custName');
             var phone = document.getElementById('custPhone');
+            var email = document.getElementById('custEmail');
             var addr = document.getElementById('custAddress');
 
             var valid = true;
-            [name, phone, addr].forEach(function(inp) {
+            [name, phone, email, addr].forEach(function(inp) {
                 if (!inp || !inp.value.trim()) {
                     if (inp) inp.style.borderColor = '#ef4444';
                     valid = false;
@@ -1128,8 +1129,11 @@
             });
 
             if (!valid) {
-                alert('⚠️ Vui lòng điền đầy đủ Họ tên, Số điện thoại và Địa chỉ nhận hàng.');
+                alert('⚠️ Vui lòng điền đầy đủ Họ tên, Số điện thoại, Email và Địa chỉ nhận hàng.');
                 if (name && !name.value.trim()) name.focus();
+                else if (phone && !phone.value.trim()) phone.focus();
+                else if (email && !email.value.trim()) email.focus();
+                else if (addr && !addr.value.trim()) addr.focus();
                 return false;
             }
 
@@ -1137,6 +1141,13 @@
                 phone.style.borderColor = '#ef4444';
                 alert('⚠️ Số điện thoại không hợp lệ. Vui lòng kiểm tra lại!');
                 phone.focus();
+                return false;
+            }
+
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+                email.style.borderColor = '#ef4444';
+                alert('⚠️ Email không hợp lệ. Vui lòng kiểm tra lại!');
+                email.focus();
                 return false;
             }
 
@@ -1244,9 +1255,9 @@
             var order = lastCompletedOrder || {
                 code: orderCode,
                 date: new Date().toLocaleString('vi-VN'),
-                name: document.getElementById('custName').value.trim() || 'Huỳnh Nhật Hòa',
-                phone: document.getElementById('custPhone').value.trim() || '0912 345 678',
-                address: document.getElementById('custAddress').value.trim() || 'Khu Công Nghệ Cao, TP. Thủ Đức, TP. Hồ Chí Minh',
+                name: document.getElementById('custName').value.trim() || 'Chưa cung cấp',
+                phone: document.getElementById('custPhone').value.trim() || 'Chưa cung cấp',
+                address: document.getElementById('custAddress').value.trim() || 'Chưa cung cấp',
                 method: document.getElementById('mPayMethod').innerText || 'VietQR Chuyển khoản',
                 items: getCart(),
                 subTotal: document.getElementById('subTotalDisplay').innerText,
