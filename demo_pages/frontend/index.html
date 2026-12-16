@@ -871,8 +871,9 @@
             </a>
 
             <div class="search-wrapper">
-                <span class="search-icon">🔍</span>
-                <input type="text" class="search-input" id="homeSearchInput" placeholder="Tìm kiếm iPhone 16, MacBook Pro M3, phụ kiện chính hãng..." onkeydown="if(event.key==='Enter'){ var v=this.value.trim(); if(v) window.location.href='/products/?q='+encodeURIComponent(v); }">
+                <span class="search-icon" style="cursor: pointer;" onclick="submitHomeSearch()" title="Tìm kiếm">🔍</span>
+                <input type="text" class="search-input" id="homeSearchInput" value="" placeholder="Tìm kiếm sản phẩm..." autocomplete="off" oninput="syncHomeSearchClear(this)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitHomeSearch(); }">
+                <button type="button" id="clearHomeSearchBtn" onclick="clearHomeSearch()" title="Xóa tìm kiếm" style="display: none; position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: #e2e8f0; color: #475569; border: none; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700; cursor: pointer; align-items: center; justify-content: center;">✕</button>
             </div>
 
             <nav class="nav-menu">
@@ -2045,7 +2046,40 @@
             }
         }, 1000);
 
+        function syncHomeSearchClear(inp) {
+            var btn = document.getElementById('clearHomeSearchBtn');
+            if (btn && inp) btn.style.display = inp.value.trim() ? 'flex' : 'none';
+        }
+
+        function clearHomeSearch() {
+            var inp = document.getElementById('homeSearchInput');
+            if (inp) {
+                inp.value = '';
+                syncHomeSearchClear(inp);
+                inp.focus();
+            }
+        }
+
+        function submitHomeSearch() {
+            var inp = document.getElementById('homeSearchInput');
+            var v = inp ? inp.value.trim() : '';
+            if (v) window.location.href = '/products/?q=' + encodeURIComponent(v);
+        }
+
+        window.addEventListener('pageshow', function() {
+            var inp = document.getElementById('homeSearchInput');
+            if (inp) {
+                inp.value = '';
+                syncHomeSearchClear(inp);
+            }
+        });
+
         document.addEventListener('DOMContentLoaded', function() {
+            var inp = document.getElementById('homeSearchInput');
+            if (inp) {
+                inp.value = '';
+                syncHomeSearchClear(inp);
+            }
             try {
                 var raw = localStorage.getItem('cloudmart_cart');
                 var cleared = localStorage.getItem('cloudmart_cart_user_cleared') === 'true';

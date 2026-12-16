@@ -1185,8 +1185,9 @@
             </a>
 
             <div class="search-wrapper">
-                <span class="search-icon">🔍</span>
-                <input type="text" class="search-input" id="searchInput" oninput="handleSearchInput(this)" onfocus="handleSearchInput(this)" placeholder="Tìm theo tên máy, hãng (Apple, Sony, Dell)..." autocomplete="off">
+                <span class="search-icon" style="cursor: pointer;" onclick="searchFilter()" title="Tìm kiếm">🔍</span>
+                <input type="text" class="search-input" id="searchInput" value="" oninput="handleSearchInput(this)" onfocus="handleSearchInput(this)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); document.getElementById('searchDropdown').style.display='none'; searchFilter(); }" placeholder="Tìm kiếm sản phẩm..." autocomplete="off" style="padding-right: 2.5rem;">
+                <button type="button" id="clearSearchBtn" onclick="clearCatalogSearch()" title="Xóa tìm kiếm" style="display: none; position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: #e2e8f0; color: #475569; border: none; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700; cursor: pointer; align-items: center; justify-content: center;">✕</button>
                 <div class="search-dropdown" id="searchDropdown"></div>
             </div>
 
@@ -7142,7 +7143,10 @@
             if (sortEl) sortEl.value = 'featured';
 
             var searchEl = document.getElementById('searchInput');
-            if (searchEl) searchEl.value = '';
+            if (searchEl) {
+                searchEl.value = '';
+                syncCatalogSearchClear(searchEl);
+            }
 
             document.querySelectorAll('.brand-nav-pill').forEach(function(p, idx) {
                 if (idx === 0) p.classList.add('active'); else p.classList.remove('active');
@@ -7304,7 +7308,25 @@
         // ==============================================================
         // TÍNH NĂNG MỚI: TÌM KIẾM AUTOCOMPLETE DROPDOWN
         // ==============================================================
+        function syncCatalogSearchClear(inp) {
+            var clr = document.getElementById('clearSearchBtn');
+            if (clr && inp) clr.style.display = inp.value.trim() ? 'flex' : 'none';
+        }
+
+        function clearCatalogSearch() {
+            var inp = document.getElementById('searchInput');
+            var drop = document.getElementById('searchDropdown');
+            if (inp) {
+                inp.value = '';
+                syncCatalogSearchClear(inp);
+                inp.focus();
+            }
+            if (drop) drop.style.display = 'none';
+            searchFilter();
+        }
+
         function handleSearchInput(input) {
+            syncCatalogSearchClear(input);
             searchFilter();
             var rawKw = input.value.trim();
             var kw = normalizeSearchStr(rawKw);
@@ -7670,6 +7692,14 @@
             var qParam = params.get('q');
             var askParam = params.get('ask');
 
+            var initSearchEl = document.getElementById('searchInput');
+            if (!qParam && initSearchEl) {
+                initSearchEl.value = '';
+                syncCatalogSearchClear(initSearchEl);
+                var initDrop = document.getElementById('searchDropdown');
+                if (initDrop) initDrop.style.display = 'none';
+            }
+
             if (brandParam) {
                 var targetBrand = brandParam.trim().toLowerCase();
                 var matchedPill = null;
@@ -7697,9 +7727,24 @@
                 var sInput = document.getElementById('searchInput');
                 if (sInput) {
                     sInput.value = qParam;
+                    syncCatalogSearchClear(sInput);
                     searchFilter();
                 }
+            } else if (initSearchEl) {
+                searchFilter();
             }
+
+            window.addEventListener('pageshow', function() {
+                var p = new URLSearchParams(window.location.search);
+                var sEl = document.getElementById('searchInput');
+                if (!p.get('q') && sEl && sEl.value) {
+                    sEl.value = '';
+                    syncCatalogSearchClear(sEl);
+                    var dEl = document.getElementById('searchDropdown');
+                    if (dEl) dEl.style.display = 'none';
+                    searchFilter();
+                }
+            });
 
             if (askParam) {
                 setTimeout(function() {
