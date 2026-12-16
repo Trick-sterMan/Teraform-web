@@ -1284,11 +1284,14 @@
 
             <div class="filter-group">
                 <div class="filter-group-title">Loại Thiết Bị</div>
-                <label class="filter-option"><input type="checkbox" class="cat-cb" value="phone" checked onchange="filterProducts()"> 📱 Điện thoại Smartphone</label>
-                <label class="filter-option"><input type="checkbox" class="cat-cb" value="laptop" checked onchange="filterProducts()"> 💻 Laptop & MacBook</label>
-                <label class="filter-option"><input type="checkbox" class="cat-cb" value="tablet" checked onchange="filterProducts()"> 📲 Máy tính bảng (iPad / Tab)</label>
-                <label class="filter-option"><input type="checkbox" class="cat-cb" value="audio" checked onchange="filterProducts()"> 🎧 Tai nghe & Loa Bluetooth</label>
-                <label class="filter-option"><input type="checkbox" class="cat-cb" value="watch_acc" checked onchange="filterProducts()"> ⌚ Đồng hồ, Gaming & Màn hình</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="phone" checked onchange="filterProducts()"> 📱 Điện thoại Smartphone (65)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="laptop" checked onchange="filterProducts()"> 💻 Laptop &amp; MacBook (21)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="tablet" checked onchange="filterProducts()"> 📲 Máy tính bảng (iPad / Tab) (6)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="audio" checked onchange="filterProducts()"> 🎧 Tai nghe &amp; Âm thanh (11)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="smartwatch" checked onchange="filterProducts()"> ⌚ Smartwatch &amp; Nhẫn AI (8)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="monitor_pc" checked onchange="filterProducts()"> 🖥️ Màn hình &amp; PC / Mac (4)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="gaming" checked onchange="filterProducts()"> 🎮 Gaming Gear (7)</label>
+                <label class="filter-option"><input type="checkbox" class="cat-cb" value="camera" checked onchange="filterProducts()"> 📷 Máy ảnh Sony (2)</label>
             </div>
 
             <div class="filter-group">
@@ -1342,6 +1345,20 @@
                     <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Huawei', this)">🔴 Huawei (11)</button>
                     <button type="button" class="brand-nav-pill" onclick="selectBrandTab('Realme', this)">🟡 Celmi / Realme (11)</button>
                 </div>
+            </div>
+
+            <!-- Quick Category Navigation Bar -->
+            <div class="price-nav-bar" id="catNavBar" style="margin-bottom: 10px;">
+                <span class="brand-nav-label">📦 Lọc nhanh theo loại:</span>
+                <button type="button" class="price-nav-pill cat-nav-pill active" data-cat="all" onclick="selectCategoryPreset('all')">Tất cả loại</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="laptop" onclick="selectCategoryPreset('laptop')">💻 Laptop &amp; Mac</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="phone" onclick="selectCategoryPreset('phone')">📱 Điện Thoại</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="tablet" onclick="selectCategoryPreset('tablet')">📲 Tablet</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="audio" onclick="selectCategoryPreset('audio')">🎧 Tai Nghe &amp; Âm Thanh</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="smartwatch" onclick="selectCategoryPreset('smartwatch')">⌚ Smartwatch</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="monitor_pc" onclick="selectCategoryPreset('monitor_pc')">🖥️ Màn Hình &amp; PC</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="gaming" onclick="selectCategoryPreset('gaming')">🎮 Gaming Gear</button>
+                <button type="button" class="price-nav-pill cat-nav-pill" data-cat="camera" onclick="selectCategoryPreset('camera')">📷 Máy ảnh</button>
             </div>
 
             <!-- Quick Price Navigation Bar -->
@@ -1402,13 +1419,13 @@
                 }
             </style>
 
-            <!-- Active Price Filter Banner -->
+            <!-- Active Filter Banner (Price / Category) -->
             <div id="activePriceBanner" class="active-price-banner hidden">
                 <div class="active-price-info">
                     <span id="activePriceText" style="font-weight:700;">💰 Đang lọc mức giá</span>
                     <span id="activePriceCount" class="active-price-badge">0 sản phẩm</span>
                 </div>
-                <button type="button" class="btn-clear-price" onclick="selectPricePreset('all')">✕ Bỏ lọc giá</button>
+                <button type="button" id="clearActiveFilterBtn" class="btn-clear-price" onclick="clearActiveBarFilters()">✕ Bỏ lọc</button>
             </div>
 
             <!-- Global Sorted Grid (used when filtering/sorting by price across ALL brands) -->
@@ -6326,9 +6343,9 @@
             <div class="footer-col">
                 <h5>Dịch Vụ & Sản Phẩm</h5>
                 <ul>
-                    <li><a href="/products/">Laptop & MacBook</a></li>
-                    <li><a href="/products/">Điện thoại thông minh</a></li>
-                    <li><a href="/products/">Phụ kiện & Âm thanh</a></li>
+                    <li><a href="/products/?cat=laptop">Laptop &amp; MacBook</a></li>
+                    <li><a href="/products/?cat=phone">Điện thoại thông minh</a></li>
+                    <li><a href="/products/?cat=audio">Phụ kiện &amp; Âm thanh</a></li>
                     <li><a href="/checkout/">Thanh toán đơn hàng</a></li>
                 </ul>
             </div>
@@ -6760,22 +6777,87 @@
             }
             if (
                 tName.includes('macbook') || tName.includes('xps') || tName.includes('zenbook') ||
-                tName.includes('zephyrus') || tName.includes('tuf') || tName.includes('vivobook') ||
+                tName.includes('zephyrus') || tName.includes('strix') || tName.includes('tuf') || tName.includes('vivobook') ||
                 tName.includes('alienware') || tName.includes('latitude') || tName.includes('inspiron') ||
                 tName.includes('book4') || tCat.includes('laptop') || tCat.includes('ultrabook')
             ) {
                 return 'laptop';
             }
             if (
-                tName.includes('watch') || tName.includes('ring') || tName.includes('mac mini') ||
-                tName.includes('imac') || tName.indexOf('màn hình') === 0 || tName.includes('playstation') ||
-                tName.includes('ps5') || tName.includes('dualsense') || tName.includes('vr2') ||
-                tName.includes('máy ảnh') || tName.includes('alpha') || tName.includes('zv-e10') ||
-                tName.includes('ally x') || tName.includes('bàn phím') || tName.includes('azoth')
+                tName.indexOf('màn hình') === 0 || tName.includes('mac mini') || tName.includes('imac') ||
+                tCat.includes('máy tính để bàn') || tCat.includes('all-in-one') ||
+                tCat.includes('màn hình dell') || tCat.includes('màn hình gaming')
             ) {
-                return 'watch_acc';
+                return 'monitor_pc';
+            }
+            if (
+                tName.includes('playstation') || tName.includes('ps5') || tName.includes('dualsense') ||
+                tName.includes('vr2') || tName.includes('ally x') || tName.includes('bàn phím') || tName.includes('azoth') ||
+                tCat.includes('chơi game') || tCat.includes('bàn phím') || tCat.includes('thực tế ảo') || tCat.includes('playstation')
+            ) {
+                return 'gaming';
+            }
+            if (
+                tName.includes('apple watch') || tName.includes('galaxy watch') || tName.includes('watch gt') ||
+                tName.includes('watch fit') || tName.includes('galaxy ring') ||
+                tCat.includes('đồng hồ thông minh') || tCat.includes('nhẫn thông minh')
+            ) {
+                return 'smartwatch';
+            }
+            if (tName.includes('máy ảnh') || tName.includes('alpha a7') || tName.includes('zv-e10') || tCat.includes('máy ảnh')) {
+                return 'camera';
             }
             return 'phone';
+        }
+
+        function syncCatNavPills(selectedCats, totalCats) {
+            var isAll = (totalCats > 0 && selectedCats.length === totalCats);
+            document.querySelectorAll('.cat-nav-pill').forEach(function(pill) {
+                var c = pill.getAttribute('data-cat');
+                if (c === 'all') {
+                    pill.classList.toggle('active', isAll);
+                } else {
+                    pill.classList.toggle('active', !isAll && selectedCats.includes(c));
+                }
+            });
+        }
+
+        function getActiveCatLabel(selectedCats) {
+            var names = {
+                'phone': '📱 Điện Thoại',
+                'laptop': '💻 Laptop & Mac',
+                'tablet': '📲 Tablet',
+                'audio': '🎧 Tai Nghe & Âm Thanh',
+                'smartwatch': '⌚ Smartwatch',
+                'monitor_pc': '🖥️ Màn Hình & PC',
+                'gaming': '🎮 Gaming Gear',
+                'camera': '📷 Máy Ảnh Sony'
+            };
+            if (!selectedCats || selectedCats.length === 0) return 'Không có loại nào';
+            return selectedCats.map(function(c) { return names[c] || c; }).join(', ');
+        }
+
+        function selectCategoryPreset(catVal) {
+            var cbs = document.querySelectorAll('.cat-cb');
+            if (!catVal || catVal === 'all') {
+                cbs.forEach(function(cb) { cb.checked = true; });
+            } else {
+                var matchedAny = false;
+                cbs.forEach(function(cb) {
+                    var ok = (cb.value === catVal);
+                    cb.checked = ok;
+                    if (ok) matchedAny = true;
+                });
+                if (!matchedAny) {
+                    cbs.forEach(function(cb) { cb.checked = true; });
+                }
+            }
+            filterProducts();
+        }
+
+        function clearActiveBarFilters() {
+            document.querySelectorAll('.cat-cb').forEach(function(cb) { cb.checked = true; });
+            selectPricePreset('all');
         }
 
         function cardMatchesPriceRange(price, rangeVal) {
@@ -6952,38 +7034,55 @@
 
             var sortedGrid = document.getElementById('globalSortedGrid');
             var emptyState = document.getElementById('emptyFilterState');
+            var totalCatsCount = document.querySelectorAll('.cat-cb').length;
+            syncCatNavPills(selectedCats, totalCatsCount);
+            var isCatFiltered = (totalCatsCount > 0 && selectedCats.length < totalCatsCount);
             var isPriceFiltered = (priceRange !== 'all') || (typeof __customPriceActive !== 'undefined' && __customPriceActive);
             var priceBanner = document.getElementById('activePriceBanner');
             var priceBannerText = document.getElementById('activePriceText');
             var priceBannerCount = document.getElementById('activePriceCount');
+            var clearBtn = document.getElementById('clearActiveFilterBtn');
             var pMinEl = document.getElementById('priceMinInput');
             var pMaxEl = document.getElementById('priceMaxInput');
             var currentPriceKey = (typeof __customPriceActive !== 'undefined' && __customPriceActive)
                 ? ('custom:' + (pMinEl ? pMinEl.value.trim() : '') + '-' + (pMaxEl ? pMaxEl.value.trim() : ''))
                 : priceRange;
-            var priceFilterChanged = (currentPriceKey !== __lastPriceFilterKey);
-            __lastPriceFilterKey = currentPriceKey;
+            var filterKey = currentPriceKey + '|cat:' + (isCatFiltered ? selectedCats.join(',') : 'all');
+            var filterBarChanged = (filterKey !== __lastPriceFilterKey);
+            __lastPriceFilterKey = filterKey;
 
             if (priceBanner) {
-                if (isPriceFiltered) {
-                    if (priceBannerText) priceBannerText.textContent = '💰 Đang lọc mức giá: ' + getActivePriceLabel(priceRange);
+                if (isPriceFiltered || isCatFiltered) {
+                    var parts = [];
+                    if (isCatFiltered) parts.push('Loại: ' + getActiveCatLabel(selectedCats));
+                    if (isPriceFiltered) parts.push('Giá: ' + getActivePriceLabel(priceRange));
+                    if (priceBannerText) priceBannerText.textContent = (isCatFiltered && !isPriceFiltered ? '🏷️ Đang xem: ' : '🔎 Đang lọc: ') + parts.join(' • ');
                     if (priceBannerCount) priceBannerCount.textContent = matchingCards.length + ' sản phẩm';
+                    if (clearBtn) {
+                        clearBtn.textContent = (isPriceFiltered && !isCatFiltered) ? '✕ Bỏ lọc giá' : (isCatFiltered && !isPriceFiltered ? '✕ Xem tất cả loại' : '✕ Bỏ lọc');
+                    }
                     priceBanner.classList.remove('hidden');
                 } else {
                     priceBanner.classList.add('hidden');
                 }
             }
 
-            if (sortMode === 'asc' || sortMode === 'desc' || isPriceFiltered) {
-                // Global unified view across ALL brands in #globalSortedGrid when sorting or filtering by price
+            if (sortMode === 'asc' || sortMode === 'desc' || isPriceFiltered || isCatFiltered) {
+                // Global unified view across ALL brands in #globalSortedGrid when sorting or filtering by price/category
                 document.querySelectorAll('.brand-section').forEach(function(sec) {
                     sec.style.display = 'none';
                 });
-                matchingCards.sort(function(a, b) {
-                    return (sortMode === 'desc')
-                        ? (getCardPriceNumber(b) - getCardPriceNumber(a))
-                        : (getCardPriceNumber(a) - getCardPriceNumber(b));
-                });
+                if (sortMode === 'asc' || sortMode === 'desc' || isPriceFiltered) {
+                    matchingCards.sort(function(a, b) {
+                        return (sortMode === 'desc')
+                            ? (getCardPriceNumber(b) - getCardPriceNumber(a))
+                            : (getCardPriceNumber(a) - getCardPriceNumber(b));
+                    });
+                } else {
+                    matchingCards.sort(function(a, b) {
+                        return (parseInt(a.getAttribute('data-orig-idx') || '0', 10)) - (parseInt(b.getAttribute('data-orig-idx') || '0', 10));
+                    });
+                }
                 if (sortedGrid) {
                     sortedGrid.innerHTML = '';
                     matchingCards.forEach(function(card) {
@@ -6991,7 +7090,7 @@
                     });
                     sortedGrid.classList.toggle('hidden', matchingCards.length === 0);
                 }
-                if (isPriceFiltered && priceFilterChanged && priceBanner && typeof priceBanner.scrollIntoView === 'function') {
+                if ((isPriceFiltered || isCatFiltered) && filterBarChanged && priceBanner && typeof priceBanner.scrollIntoView === 'function') {
                     setTimeout(function() {
                         priceBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                     }, 30);
@@ -7567,6 +7666,7 @@
 
             var params = new URLSearchParams(window.location.search);
             var brandParam = params.get('brand');
+            var catParam = params.get('cat') || params.get('category');
             var qParam = params.get('q');
             var askParam = params.get('ask');
 
@@ -7582,11 +7682,17 @@
                 document.querySelectorAll('.brand-cb').forEach(function(cb) {
                     cb.checked = (cb.value.toLowerCase() === targetBrand);
                 });
-                filterProducts();
-                var sec = document.getElementById('brand-' + targetBrand);
-                if (sec) {
-                    setTimeout(function() { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+                if (catParam) {
+                    selectCategoryPreset(catParam.trim().toLowerCase());
+                } else {
+                    filterProducts();
+                    var sec = document.getElementById('brand-' + targetBrand);
+                    if (sec) {
+                        setTimeout(function() { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+                    }
                 }
+            } else if (catParam) {
+                selectCategoryPreset(catParam.trim().toLowerCase());
             } else if (qParam) {
                 var sInput = document.getElementById('searchInput');
                 if (sInput) {
