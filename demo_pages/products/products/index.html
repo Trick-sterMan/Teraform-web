@@ -1299,9 +1299,9 @@
                 <label class="filter-option"><input type="radio" name="priceRange" value="20to35" onchange="selectPricePreset('20to35')"> <span>Từ 20 - 35 triệu</span><span class="price-count" data-prange="20to35">0</span></label>
                 <label class="filter-option"><input type="radio" name="priceRange" value="over35" onchange="selectPricePreset('over35')"> <span>Trên 35 triệu</span><span class="price-count" data-prange="over35">0</span></label>
                 <div class="price-custom-row">
-                    <input type="number" min="0" step="1" id="priceMinInput" class="price-custom-input" placeholder="Từ (tr)" onkeydown="if(event.key==='Enter') applyCustomPriceFilter()">
+                    <input type="number" min="0" step="1" id="priceMinInput" class="price-custom-input" placeholder="Từ (tr)" oninput="debouncedCustomPrice()" onkeydown="if(event.key==='Enter') applyCustomPriceFilter()">
                     <span style="color:#94a3b8;font-weight:700;">–</span>
-                    <input type="number" min="0" step="1" id="priceMaxInput" class="price-custom-input" placeholder="Đến (tr)" onkeydown="if(event.key==='Enter') applyCustomPriceFilter()">
+                    <input type="number" min="0" step="1" id="priceMaxInput" class="price-custom-input" placeholder="Đến (tr)" oninput="debouncedCustomPrice()" onkeydown="if(event.key==='Enter') applyCustomPriceFilter()">
                     <button type="button" class="btn-price-apply" onclick="applyCustomPriceFilter()">Lọc</button>
                 </div>
             </div>
@@ -1354,7 +1354,64 @@
                 <button type="button" class="price-nav-pill" data-prange="over35" onclick="selectPricePreset('over35')">Trên 35 triệu</button>
             </div>
 
-            <!-- Global Sorted Grid (used when sorting by price across ALL brands) -->
+            <style>
+                .active-price-banner {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    flex-wrap: wrap;
+                    gap: 12px;
+                    margin: 0 0 18px 0;
+                    padding: 12px 18px;
+                    background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 100%);
+                    border: 1px solid #a7f3d0;
+                    border-radius: 14px;
+                    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08);
+                }
+                .active-price-banner.hidden { display: none !important; }
+                .active-price-info {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    flex-wrap: wrap;
+                    font-size: 14px;
+                    color: #065f46;
+                }
+                .active-price-badge {
+                    background: #059669;
+                    color: #fff;
+                    padding: 3px 10px;
+                    border-radius: 999px;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+                .btn-clear-price {
+                    background: #ffffff;
+                    color: #dc2626;
+                    border: 1px solid #fecaca;
+                    padding: 6px 14px;
+                    border-radius: 999px;
+                    font-size: 13px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                }
+                .btn-clear-price:hover {
+                    background: #fef2f2;
+                    border-color: #f87171;
+                }
+            </style>
+
+            <!-- Active Price Filter Banner -->
+            <div id="activePriceBanner" class="active-price-banner hidden">
+                <div class="active-price-info">
+                    <span id="activePriceText" style="font-weight:700;">💰 Đang lọc mức giá</span>
+                    <span id="activePriceCount" class="active-price-badge">0 sản phẩm</span>
+                </div>
+                <button type="button" class="btn-clear-price" onclick="selectPricePreset('all')">✕ Bỏ lọc giá</button>
+            </div>
+
+            <!-- Global Sorted Grid (used when filtering/sorting by price across ALL brands) -->
             <div id="globalSortedGrid" class="product-grid hidden"></div>
 
             <!-- Empty Filter State -->
@@ -6739,6 +6796,41 @@
             return true;
         }
 
+        var __customPriceTimer = null;
+        var __lastPriceFilterKey = 'all';
+
+        function debouncedCustomPrice() {
+            clearTimeout(__customPriceTimer);
+            __customPriceTimer = setTimeout(function() {
+                var minEl = document.getElementById('priceMinInput');
+                var maxEl = document.getElementById('priceMaxInput');
+                var minRaw = minEl ? minEl.value.trim() : '';
+                var maxRaw = maxEl ? maxEl.value.trim() : '';
+                if (!minRaw && !maxRaw) {
+                    selectPricePreset('all');
+                } else {
+                    applyCustomPriceFilter();
+                }
+            }, 220);
+        }
+
+        function getActivePriceLabel(priceRange) {
+            if (typeof __customPriceActive !== 'undefined' && __customPriceActive) {
+                var minEl = document.getElementById('priceMinInput');
+                var maxEl = document.getElementById('priceMaxInput');
+                var minV = (minEl && minEl.value.trim() !== '') ? minEl.value.trim() + 'tr' : '0';
+                var maxV = (maxEl && maxEl.value.trim() !== '') ? maxEl.value.trim() + 'tr' : 'trở lên';
+                return (maxV === 'trở lên') ? ('Từ ' + minV + ' ' + maxV) : ('Từ ' + minV + ' – ' + maxV);
+            }
+            var map = {
+                'under10': 'Dưới 10 triệu',
+                '10to20': '10 - 20 triệu',
+                '20to35': '20 - 35 triệu',
+                'over35': 'Trên 35 triệu'
+            };
+            return map[priceRange] || '';
+        }
+
         function selectPricePreset(rangeVal) {
             __customPriceActive = false;
             __customMinPrice = null;
@@ -6860,9 +6952,30 @@
 
             var sortedGrid = document.getElementById('globalSortedGrid');
             var emptyState = document.getElementById('emptyFilterState');
+            var isPriceFiltered = (priceRange !== 'all') || (typeof __customPriceActive !== 'undefined' && __customPriceActive);
+            var priceBanner = document.getElementById('activePriceBanner');
+            var priceBannerText = document.getElementById('activePriceText');
+            var priceBannerCount = document.getElementById('activePriceCount');
+            var pMinEl = document.getElementById('priceMinInput');
+            var pMaxEl = document.getElementById('priceMaxInput');
+            var currentPriceKey = (typeof __customPriceActive !== 'undefined' && __customPriceActive)
+                ? ('custom:' + (pMinEl ? pMinEl.value.trim() : '') + '-' + (pMaxEl ? pMaxEl.value.trim() : ''))
+                : priceRange;
+            var priceFilterChanged = (currentPriceKey !== __lastPriceFilterKey);
+            __lastPriceFilterKey = currentPriceKey;
 
-            if (sortMode === 'asc' || sortMode === 'desc') {
-                // Global sort across ALL brands in #globalSortedGrid
+            if (priceBanner) {
+                if (isPriceFiltered) {
+                    if (priceBannerText) priceBannerText.textContent = '💰 Đang lọc mức giá: ' + getActivePriceLabel(priceRange);
+                    if (priceBannerCount) priceBannerCount.textContent = matchingCards.length + ' sản phẩm';
+                    priceBanner.classList.remove('hidden');
+                } else {
+                    priceBanner.classList.add('hidden');
+                }
+            }
+
+            if (sortMode === 'asc' || sortMode === 'desc' || isPriceFiltered) {
+                // Global unified view across ALL brands in #globalSortedGrid when sorting or filtering by price
                 document.querySelectorAll('.brand-section').forEach(function(sec) {
                     sec.style.display = 'none';
                 });
@@ -6877,6 +6990,11 @@
                         sortedGrid.appendChild(card);
                     });
                     sortedGrid.classList.toggle('hidden', matchingCards.length === 0);
+                }
+                if (isPriceFiltered && priceFilterChanged && priceBanner && typeof priceBanner.scrollIntoView === 'function') {
+                    setTimeout(function() {
+                        priceBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 30);
                 }
             } else {
                 if (sortedGrid) {
