@@ -7697,10 +7697,63 @@
             showToast('✓ Đã tải đơn hàng #' + matchedOrder.code);
         }
 
+        // Đồng bộ tồn kho thời gian thực từ máy chủ (/api/inventory)
+        async function syncLiveInventory() {
+            try {
+                var res = await fetch('/api/inventory', { cache: 'no-store' });
+                if (!res.ok) return;
+                var data = await res.json();
+                var items = (data && data.items) ? data.items : {};
+                document.querySelectorAll('.product-card').forEach(function(card) {
+                    var nameEl = card.querySelector('.product-name');
+                    var tagEl = card.querySelector('.stock-tag');
+                    if (!nameEl || !tagEl) return;
+                    var pName = nameEl.innerText.trim();
+                    var rec = items[pName];
+                    if (!rec) return;
+                    var qty = parseInt(rec.stock || 0, 10);
+                    card.setAttribute('data-stock', String(qty));
+                    if (qty <= 0) {
+                        tagEl.innerText = '✕ Hết hàng';
+                        tagEl.style.color = '#dc2626';
+                        tagEl.style.background = '#fef2f2';
+                        tagEl.style.borderColor = '#fecaca';
+                        card.querySelectorAll('.btn-cart-mini, .btn-buy-now').forEach(function(b) {
+                            b.disabled = true;
+                            b.style.opacity = '0.5';
+                            b.style.cursor = 'not-allowed';
+                        });
+                    } else if (qty <= 5) {
+                        tagEl.innerText = '⚠ Còn ' + qty + ' máy';
+                        tagEl.style.color = '#b45309';
+                        tagEl.style.background = '#fffbeb';
+                        tagEl.style.borderColor = '#fde68a';
+                        card.querySelectorAll('.btn-cart-mini, .btn-buy-now').forEach(function(b) {
+                            b.disabled = false;
+                            b.style.opacity = '';
+                            b.style.cursor = 'pointer';
+                        });
+                    } else {
+                        tagEl.innerText = '✓ Còn ' + qty + ' máy';
+                        tagEl.style.color = '#059669';
+                        tagEl.style.background = '#ecfdf5';
+                        tagEl.style.borderColor = '#a7f3d0';
+                        card.querySelectorAll('.btn-cart-mini, .btn-buy-now').forEach(function(b) {
+                            b.disabled = false;
+                            b.style.opacity = '';
+                            b.style.cursor = 'pointer';
+                        });
+                    }
+                });
+            } catch (e) {}
+        }
+
         // Tự động khởi tạo Wishlist & Drawer khi tải trang
         document.addEventListener('DOMContentLoaded', function() {
             updateWishlistBadges();
             setupQuickViewAskPrice();
+            syncLiveInventory();
+            setInterval(syncLiveInventory, 5000);
             setTimeout(populateChatDropdownAndCskhPriceTable, 300);
 
             var params = new URLSearchParams(window.location.search);

@@ -1172,15 +1172,12 @@
                 btn.innerHTML = '<span>⏳ Đang kết nối cổng thanh toán an toàn AWS ALB...</span>';
             }
 
-            setTimeout(function() {
+            setTimeout(async function() {
                 var nameVal = document.getElementById('custName').value.trim();
                 var phoneVal = document.getElementById('custPhone').value.trim();
                 var addrVal = document.getElementById('custAddress').value.trim();
                 var totalVal = document.getElementById('totalDisplay').innerText;
 
-                document.getElementById('mCustName').innerText = nameVal;
-                document.getElementById('mCustPhone').innerText = phoneVal;
-                
                 var methodLabel = currentMethod;
                 if (currentMethod === 'VietQR') methodLabel = 'Chuyển khoản VietQR 24/7 (Đã xác nhận)';
                 else if (currentMethod === 'CC') methodLabel = 'Thẻ Quốc Tế Visa/Master (Xác thực 3D-Secure)';
@@ -1188,15 +1185,6 @@
                 else if (currentMethod === 'Installment') methodLabel = 'Trả góp 0% qua ' + selectedBank + ' (' + selectedMonths + ' tháng)';
                 else if (currentMethod === 'COD') methodLabel = 'Thanh toán tiền mặt khi giao hàng (COD)';
 
-                document.getElementById('mPayMethod').innerText = methodLabel;
-                document.getElementById('mTotal').innerText = totalVal;
-                
-                var orderMsgEl = document.getElementById('mOrderCode');
-                if (orderMsgEl) {
-                    orderMsgEl.innerText = '#' + orderCode;
-                }
-
-                // Lưu lại đơn hàng vừa hoàn tất trước khi xóa giỏ để in biên lai
                 lastCompletedOrder = {
                     code: orderCode,
                     date: new Date().toLocaleString('vi-VN'),
@@ -1216,16 +1204,40 @@
                     if (authObj && authObj.user && authObj.user.id) {
                         lastCompletedOrder.userId = authObj.user.id;
                     }
+                    var headers = { 'Content-Type': 'application/json' };
+                    if (authObj && authObj.token) headers['Authorization'] = 'Bearer ' + authObj.token;
+                    var apiRes = await fetch('/api/orders', {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify(lastCompletedOrder),
+                        keepalive: true
+                    });
+                    if (apiRes.status === 409) {
+                        var errData = await apiRes.json().catch(function() { return {}; });
+                        alert('⚠️ ' + (errData.error || 'Sản phẩm trong giỏ đã hết hàng hoặc không đủ tồn kho!'));
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerHTML = '<span>🔒 ĐẶT HÀNG & THANH TOÁN NGAY</span>';
+                        }
+                        return;
+                    }
+                } catch (e) {}
+
+                try {
                     var localOrders = JSON.parse(localStorage.getItem('cloudmart_orders') || '[]');
                     localOrders.unshift(lastCompletedOrder);
                     localStorage.setItem('cloudmart_orders', JSON.stringify(localOrders.slice(0, 30)));
-                    fetch('/api/orders', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(lastCompletedOrder),
-                        keepalive: true
-                    }).catch(function() {});
                 } catch (e) {}
+
+                document.getElementById('mCustName').innerText = nameVal;
+                document.getElementById('mCustPhone').innerText = phoneVal;
+                document.getElementById('mPayMethod').innerText = methodLabel;
+                document.getElementById('mTotal').innerText = totalVal;
+
+                var orderMsgEl = document.getElementById('mOrderCode');
+                if (orderMsgEl) {
+                    orderMsgEl.innerText = '#' + orderCode;
+                }
 
                 localStorage.removeItem('cloudmart_cart');
                 localStorage.setItem('cloudmart_cart_user_cleared', 'true');
@@ -1235,7 +1247,7 @@
                     btn.disabled = false;
                     btn.innerHTML = '<span>🔒 ĐẶT HÀNG & THANH TOÁN NGAY</span>';
                 }
-            }, 800);
+            }, 600);
         }
 
         function simulatePaymentSuccess() {

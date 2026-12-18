@@ -44,7 +44,16 @@ from cloudmart_sync import (
     build_overload_widget,
     build_backup_badge,
     route_api_request,
+    record_overload_alert,
 )
+
+
+def _push_admin_alert_async(alert_type, title, message, main_cnt=0, main_max=10, supp_cnt=0, rps=0.0):
+    threading.Thread(
+        target=record_overload_alert,
+        args=(alert_type, title, message, main_cnt, main_max, supp_cnt, rps),
+        daemon=True,
+    ).start()
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 LB_PORT      = 7443   # Load Balancer — điểm vào duy nhất
@@ -203,11 +212,23 @@ class NodePool:
                     self._was_overloaded = True
                     msg = f"🔥 QUÁ TẢI WEB CHÍNH ({main_cnt}/{MAIN_MAX_USERS} người) → Đang đẩy {supp_cnt} người dư sang Web Support!"
                     self._events.append({'time': _ts(), 'type': 'OVERLOAD', 'msg': msg})
+                    _push_admin_alert_async(
+                        'OVERLOAD',
+                        f'Quá tải Web Chính ({main_cnt}/{MAIN_MAX_USERS} người)',
+                        msg,
+                        main_cnt, MAIN_MAX_USERS, supp_cnt, rps,
+                    )
                     print(_clr(f"\n  [{_ts()}] {msg}\n", 'red', 'bold'))
             elif self._was_overloaded and main_cnt < MAIN_MAX_USERS and supp_cnt == 0 and rps < OVERLOAD_RPS_THRESHOLD * 0.6:
                 self._was_overloaded = False
                 msg = f"✨ Web chính đã giảm tải ({main_cnt}/{MAIN_MAX_USERS} người)"
                 self._events.append({'time': _ts(), 'type': 'RECOVER', 'msg': msg})
+                _push_admin_alert_async(
+                    'RECOVER',
+                    f'Web Chính ổn định lại ({main_cnt}/{MAIN_MAX_USERS} người)',
+                    msg,
+                    main_cnt, MAIN_MAX_USERS, supp_cnt, rps,
+                )
                 print(_clr(f"\n  [{_ts()}] {msg}\n", 'green'))
 
             return node, is_overflow, is_overloaded, rps, reason, main_cnt, supp_cnt
@@ -245,6 +266,11 @@ class NodePool:
                         'time': _ts(), 'type': 'RECOVER',
                         'msg': f"✅ {name} phục hồi → đã thêm lại vào pool"
                     })
+                    _push_admin_alert_async(
+                        'RECOVER',
+                        f'{name} đã phục hồi',
+                        f'✅ {name} đã hoạt động trở lại trong pool cân bằng tải.',
+                    )
                     print(_clr(
                         f"\n  [{_ts()}] ✅ RECOVER: {name} → thêm lại pool "
                         f"({len(self._active)}/{len(self._all)} nodes)\n",
@@ -262,6 +288,11 @@ class NodePool:
                         'time': _ts(), 'type': 'DOWN',
                         'msg': f"🔴 {name} đã sập → loại khỏi pool"
                     })
+                    _push_admin_alert_async(
+                        'DOWN',
+                        f'{name} ngừng phản hồi',
+                        f'🔴 {name} vừa sập hoặc ngắt kết nối → LB đã loại khỏi pool và chuyển tải sang node còn lại.',
+                    )
                     print(_clr(
                         f"\n  [{_ts()}] 🔴 DOWN: {name} → loại khỏi pool "
                         f"({len(self._active)}/{len(self._all)} nodes còn hoạt động)\n",
@@ -351,6 +382,10 @@ def resolve_path(raw_path):
         return DEMO_DIR / "checkout" / "index.html"
     if clean.startswith('checkout/'):
         return DEMO_DIR / "checkout" / clean[len('checkout/'):]
+    if clean in ('admin', 'admin/'):
+        return DEMO_DIR / "admin" / "index.html"
+    if clean.startswith('admin/'):
+        return DEMO_DIR / "admin" / clean[len('admin/'):]
     if clean.startswith('assets/'):
         asset = clean[len('assets/'):]
         for base in [DEMO_DIR / "assets",

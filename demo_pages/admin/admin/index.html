@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Quản Trị Kho &amp; Giám Sát Quá Tải | CloudMart</title>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --ink: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --primary: #059669;
+            --primary-dark: #047857;
+            --orange: #ea580c;
+            --red: #dc2626;
+            --blue: #2563eb;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+        .admin-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            padding: 1rem 1.5rem;
+            border-bottom: 2px solid #f97316;
+            position: sticky;
+            top: 0;
+            z-index: 60;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+        }
+        .header-inner {
+            max-width: 1320px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .brand { display: flex; align-items: center; gap: 0.75rem; }
+        .brand-logo { font-size: 1.25rem; font-weight: 800; color: #fff; text-decoration: none; }
+        .brand-badge {
+            background: linear-gradient(135deg, #f97316, #dc2626);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            letter-spacing: 0.04em;
+        }
+        .header-nav { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+        .nav-pill {
+            text-decoration: none;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 0.45rem 0.85rem;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .nav-pill:hover { background: rgba(255, 255, 255, 0.2); }
+        .nav-pill.danger { border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+
+        .container { max-width: 1320px; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
+
+        /* Login Gate */
+        .login-wrap {
+            max-width: 440px;
+            margin: 3.5rem auto;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 2rem;
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.1);
+        }
+        .login-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 0.35rem; }
+        .login-sub { font-size: 0.86rem; color: var(--muted); margin-bottom: 1.25rem; line-height: 1.45; }
+        .field { margin-bottom: 0.9rem; }
+        .field label { display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem; color: #334155; }
+        .field input {
+            width: 100%;
+            padding: 0.7rem 0.9rem;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.9rem;
+            outline: none;
+        }
+        .field input:focus { border-color: var(--primary); }
+        .btn-primary {
+            width: 100%;
+            background: linear-gradient(135deg, #059669, #047857);
+            color: #fff;
+            border: none;
+            padding: 0.8rem 1rem;
+            border-radius: 12px;
+            font-weight: 800;
+            font-size: 0.92rem;
+            cursor: pointer;
+        }
+        .btn-demo-adm {
+            width: 100%;
+            margin-top: 0.6rem;
+            background: #f5f3ff;
+            color: #5b21b6;
+            border: 1px dashed #a78bfa;
+            padding: 0.6rem;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+        .err-box {
+            display: none;
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            padding: 0.6rem 0.8rem;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            margin-bottom: 0.9rem;
+        }
+
+        /* KPI Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.15rem 1.25rem;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+        .kpi-card.alert-hot {
+            background: linear-gradient(135deg, #fff7ed, #fef2f2);
+            border-color: #fdba74;
+        }
+        .kpi-label { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+        .kpi-val { font-size: 1.7rem; font-weight: 800; margin-top: 0.35rem; color: var(--ink); }
+        .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+
+        /* Tabs */
+        .tabs-bar {
+            display: flex;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.25rem;
+        }
+        .tab-btn {
+            background: var(--card);
+            border: 1.5px solid var(--border);
+            color: #334155;
+            padding: 0.65rem 1.15rem;
+            border-radius: 12px;
+            font-weight: 800;
+            font-size: 0.88rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            transition: 0.2s;
+        }
+        .tab-btn.active {
+            background: #0f172a;
+            color: #fff;
+            border-color: #0f172a;
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+        }
+        .tab-badge {
+            background: #ef4444;
+            color: #fff;
+            font-size: 0.72rem;
+            padding: 1px 7px;
+            border-radius: 999px;
+        }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 1.35rem;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+        .panel-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .panel-title { font-size: 1.1rem; font-weight: 800; }
+
+        /* Overload Banner inside Admin */
+        .overload-live-box {
+            border-radius: 16px;
+            padding: 1.15rem 1.35rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            border: 1.5px solid #a7f3d0;
+            background: #ecfdf5;
+        }
+        .overload-live-box.is-overloaded {
+            border-color: #f97316;
+            background: linear-gradient(135deg, #fff7ed, #fef2f2);
+        }
+        .portal-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .portal-chip {
+            text-decoration: none;
+            padding: 0.48rem 0.85rem;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #fff;
+            background: #2563eb;
+        }
+        .portal-chip.p1 { background: #0284c7; }
+        .portal-chip.p2 { background: #7c3aed; }
+        .portal-chip.main { background: #059669; }
+
+        .alert-list { display: flex; flex-direction: column; gap: 0.65rem; }
+        .alert-card {
+            border: 1px solid var(--border);
+            border-left: 4px solid #f97316;
+            border-radius: 12px;
+            padding: 0.85rem 1rem;
+            background: #fffaf5;
+        }
+        .alert-card.type-DOWN { border-left-color: #dc2626; background: #fef2f2; }
+        .alert-card.type-RECOVER { border-left-color: #16a34a; background: #f0fdf4; }
+        .alert-card.is-read { opacity: 0.78; background: #f8fafc; }
+        .alert-top { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 800; font-size: 0.88rem; }
+        .alert-meta { font-size: 0.78rem; color: var(--muted); }
+        .alert-msg { font-size: 0.84rem; color: #334155; margin-top: 0.25rem; }
+
+        /* Filters & Table */
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            margin-bottom: 1rem;
+        }
+        .filter-bar input, .filter-bar select {
+            padding: 0.55rem 0.85rem;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.85rem;
+            background: #fff;
+            outline: none;
+        }
+        .filter-bar input { flex: 1; min-width: 210px; }
+        .btn-sm {
+            padding: 0.45rem 0.85rem;
+            border-radius: 9px;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-sm.green { background: #059669; color: #fff; border-color: #059669; }
+        .btn-sm.blue { background: #2563eb; color: #fff; border-color: #2563eb; }
+        .btn-sm.orange { background: #ea580c; color: #fff; border-color: #ea580c; }
+        .btn-sm.red { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+        th, td { padding: 0.7rem 0.65rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        th { background: #f8fafc; font-weight: 800; color: #334155; font-size: 0.78rem; text-transform: uppercase; }
+        tr:hover td { background: #f8fafc; }
+
+        .stock-pill {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 800;
+        }
+        .stock-ok { background: #dcfce7; color: #166534; }
+        .stock-low { background: #fef3c7; color: #92400e; }
+        .stock-out { background: #fee2e2; color: #991b1b; }
+
+        .qty-ctrl { display: inline-flex; align-items: center; gap: 0.3rem; }
+        .qty-input {
+            width: 68px;
+            padding: 0.35rem 0.45rem;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            font-weight: 700;
+            text-align: center;
+            font-size: 0.84rem;
+        }
+        .price-input {
+            width: 112px;
+            padding: 0.35rem 0.5rem;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.82rem;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 99999;
+            background: #0f172a;
+            color: #fff;
+            padding: 0.75rem 1.15rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.28);
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <header class="admin-header">
+        <div class="header-inner">
+            <div class="brand">
+                <a href="/" class="brand-logo">🛒 CloudMart</a>
+                <span class="brand-badge">ADMIN OPERATIONS &amp; INVENTORY</span>
+            </div>
+            <div class="header-nav">
+                <a href="/" class="nav-pill">🏠 Trang chủ</a>
+                <a href="/products/" class="nav-pill">📱 Sản phẩm</a>
+                <a href="/checkout/" class="nav-pill">💳 Thanh toán</a>
+                <button type="button" id="adminLogoutBtn" class="nav-pill danger" style="display:none;" onclick="adminLogout()">Đăng xuất Admin</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Gate when not signed in as Admin -->
+        <section id="adminLoginGate" class="login-wrap" style="display:none;">
+            <h1 class="login-title">🛡️ Đăng Nhập Tài Khoản Admin</h1>
+            <p class="login-sub">Khu vực dành riêng cho Quản trị viên CloudMart để nhận <strong>cảnh báo quá tải hệ thống</strong> và <strong>quản lý tồn kho / đơn hàng</strong>.</p>
+            <div id="admLoginErr" class="err-box"></div>
+            <div class="field">
+                <label>Email hoặc SĐT Admin</label>
+                <input type="text" id="admIdent" placeholder="admin@cloudmart.vn">
+            </div>
+            <div class="field">
+                <label>Mật khẩu</label>
+                <input type="password" id="admPass" placeholder="Nhập mật khẩu Admin..." onkeydown="if(event.key==='Enter') submitAdminLogin()">
+            </div>
+            <button type="button" class="btn-primary" onclick="submitAdminLogin()">🔐 Đăng nhập Quản trị</button>
+            <button type="button" class="btn-demo-adm" onclick="fillAdminCreds()">⚡ Điền nhanh tài khoản Admin (admin@cloudmart.vn / admin123)</button>
+        </section>
+
+        <!-- Authenticated Admin Console -->
+        <section id="adminDashboard" style="display:none;">
+            <div class="kpi-grid">
+                <div class="kpi-card" id="kpiOverloadCard">
+                    <div class="kpi-label">Lưu lượng Web Chính</div>
+                    <div class="kpi-val" id="kpiMainLoad">0 / 10</div>
+                    <div class="kpi-sub" id="kpiLoadSub">Support: 0 người • 0 req/s</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Cảnh Báo Quá Tải</div>
+                    <div class="kpi-val" id="kpiUnreadAlerts">0</div>
+                    <div class="kpi-sub" id="kpiTotalAlerts">Tổng 0 sự kiện đã ghi</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Tổng Tồn Kho (124 SKU)</div>
+                    <div class="kpi-val" id="kpiTotalUnits">0</div>
+                    <div class="kpi-sub" id="kpiSoldUnits">Đã xuất bán: 0 máy</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Cần Nhập Hàng</div>
+                    <div class="kpi-val" id="kpiLowStock">0</div>
+                    <div class="kpi-sub" id="kpiOutStock">Hết hàng: 0 SKU • Đơn: 0</div>
+                </div>
+            </div>
+
+            <div class="tabs-bar">
+                <button type="button" class="tab-btn active" data-tab="alerts" onclick="switchAdminTab('alerts')">
+                    <span>🔔 Cảnh Báo Quá Tải</span>
+                    <span class="tab-badge" id="tabAlertBadge" style="display:none;">0</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="inventory" onclick="switchAdminTab('inventory')">
+                    <span>📦 Quản Lý Kho (124 SP)</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="orders" onclick="switchAdminTab('orders')">
+                    <span>🧾 Quản Lý Đơn Hàng</span>
+                </button>
+            </div>
+
+            <!-- TAB 1: Overload Alerts -->
+            <div id="pane-alerts" class="panel">
+                <div id="overloadLiveBox" class="overload-live-box">
+                    <div>
+                        <div style="font-weight:800;font-size:1rem;" id="liveStatusTitle">🟢 Hệ thống Load Balancer ổn định</div>
+                        <div style="font-size:0.84rem;color:#334155;margin-top:3px;" id="liveStatusDesc">Đang theo dõi lưu lượng người dùng theo thời gian thực mỗi 2 giây.</div>
+                    </div>
+                    <div class="portal-links">
+                        <a href="https://localhost:7443/" target="_blank" class="portal-chip main">⚖️ LB (:7443)</a>
+                        <a href="https://localhost:8443/" target="_blank" class="portal-chip">🟢 Node-1 (:8443)</a>
+                        <a href="https://localhost:9443/" target="_blank" class="portal-chip p1">🔵 Support-1 (:9443)</a>
+                        <a href="https://localhost:9444/" target="_blank" class="portal-chip p2">🟣 Support-2 (:9444)</a>
+                    </div>
+                </div>
+
+                <div class="panel-head">
+                    <div class="panel-title">📜 Hộp Thư Cảnh Báo Quá Tải (Chỉ Tài Khoản Admin)</div>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <button type="button" class="btn-sm blue" onclick="alertsAction('read')">✓ Đánh dấu tất cả đã đọc</button>
+                        <button type="button" class="btn-sm red" onclick="alertsAction('clear')">🗑️ Xóa lịch sử</button>
+                    </div>
+                </div>
+                <div id="alertsContainer" class="alert-list">
+                    <div style="color:#64748b;font-size:0.86rem;">Đang tải dữ liệu cảnh báo...</div>
+                </div>
+            </div>
+
+            <!-- TAB 2: Inventory Management -->
+            <div id="pane-inventory" class="panel" style="display:none;">
+                <div class="panel-head">
+                    <div class="panel-title">📦 Kho Hàng CloudMart (124 Sản Phẩm)</div>
+                    <button type="button" class="btn-sm orange" onclick="restockLowItems()">⚡ Nhập bù (+15 máy) cho SP sắp hết / hết</button>
+                </div>
+                <div class="filter-bar">
+                    <input type="text" id="invSearch" placeholder="Tìm theo tên máy hoặc mã SKU (VD: CM-001, iPhone 17...)" oninput="renderInventoryTable()">
+                    <select id="invBrand" onchange="renderInventoryTable()">
+                        <option value="all">Tất cả hãng</option>
+                        <option value="Apple">Apple</option>
+                        <option value="Samsung">Samsung</option>
+                        <option value="Sony">Sony</option>
+                        <option value="Dell">Dell</option>
+                        <option value="ASUS">ASUS</option>
+                        <option value="OPPO">OPPO</option>
+                        <option value="Huawei">Huawei</option>
+                        <option value="Realme">Realme</option>
+                    </select>
+                    <select id="invStatus" onchange="renderInventoryTable()">
+                        <option value="all">Tất cả tồn kho</option>
+                        <option value="low">⚠ Sắp hết (&le; 5)</option>
+                        <option value="out">✕ Hết hàng (= 0)</option>
+                        <option value="ok">✓ Còn nhiều (&gt; 5)</option>
+                    </select>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>SKU</th>
+                                <th>Sản phẩm</th>
+                                <th>Hãng</th>
+                                <th>Giá bán (₫)</th>
+                                <th>Đã bán</th>
+                                <th>Trạng thái</th>
+                                <th>Tồn kho &amp; Điều chỉnh</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 3: Order Management -->
+            <div id="pane-orders" class="panel" style="display:none;">
+                <div class="panel-head">
+                    <div class="panel-title">🧾 Danh Sách Đơn Hàng Toàn Hệ Thống</div>
+                    <button type="button" class="btn-sm" onclick="fetchAdminOverview()">🔄 Làm mới</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Mã đơn</th>
+                                <th>Khách hàng</th>
+                                <th>Sản phẩm đặt</th>
+                                <th>Tổng tiền</th>
+                                <th>Node xử lý</th>
+                                <th>Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ordersTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="admToast" class="toast"></div>
+
+    <script>
+        var __adminData = null;
+        var __activeTab = 'alerts';
+
+        function showToast(msg) {
+            var el = document.getElementById('admToast');
+            if (!el) return;
+            el.innerText = msg;
+            el.style.display = 'block';
+            clearTimeout(el._t);
+            el._t = setTimeout(function() { el.style.display = 'none'; }, 2800);
+        }
+
+        function getAuthObj() {
+            try {
+                var raw = localStorage.getItem('cloudmart_auth');
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) { return null; }
+        }
+
+        function fillAdminCreds() {
+            document.getElementById('admIdent').value = 'admin@cloudmart.vn';
+            document.getElementById('admPass').value = 'admin123';
+        }
+
+        async function submitAdminLogin() {
+            var ident = document.getElementById('admIdent').value.trim();
+            var pass = document.getElementById('admPass').value;
+            var errEl = document.getElementById('admLoginErr');
+            errEl.style.display = 'none';
+            try {
+                var res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier: ident, password: pass })
+                });
+                var data = await res.json();
+                if (!res.ok || !data.ok) {
+                    errEl.innerText = data.error || 'Đăng nhập thất bại.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                if (!data.user || data.user.role !== 'admin') {
+                    errEl.innerText = 'Tài khoản này là Khách hàng, không có quyền Quản trị Admin.';
+                    errEl.style.display = 'block';
+                    return;
+                }
+                localStorage.setItem('cloudmart_auth', JSON.stringify({ token: data.token, user: data.user }));
+                if (window.__cmForcePushState) window.__cmForcePushState();
+                if (window.__cmRefreshAuthUI) window.__cmRefreshAuthUI();
+                initAdminPage();
+            } catch (e) {
+                errEl.innerText = 'Không kết nối được máy chủ.';
+                errEl.style.display = 'block';
+            }
+        }
+
+        async function adminLogout() {
+            try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+            localStorage.removeItem('cloudmart_auth');
+            if (window.__cmForcePushState) window.__cmForcePushState();
+            if (window.__cmRefreshAuthUI) window.__cmRefreshAuthUI();
+            initAdminPage();
+        }
+
+        function switchAdminTab(tab) {
+            __activeTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(function(b) {
+                b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+            });
+            ['alerts', 'inventory', 'orders'].forEach(function(name) {
+                var pane = document.getElementById('pane-' + name);
+                if (pane) pane.style.display = (name === tab) ? 'block' : 'none';
+            });
+        }
+
+        async function fetchAdminOverview() {
+            var auth = getAuthObj();
+            if (!auth || !auth.user || auth.user.role !== 'admin') {
+                initAdminPage();
+                return;
+            }
+            try {
+                var headers = auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {};
+                var res = await fetch('/api/admin/overview', { headers: headers, cache: 'no-store' });
+                if (res.status === 403) {
+                    localStorage.removeItem('cloudmart_auth');
+                    initAdminPage();
+                    return;
+                }
+                var data = await res.json();
+                if (!data.ok) return;
+                __adminData = data;
+                renderOverview(data);
+            } catch (e) {}
+        }
+
+        function renderOverview(data) {
+            var lb = data.lbStats || {};
+            var kpi = data.kpi || {};
+            var mainCnt = lb.main_users || 0;
+            var mainMax = lb.main_max_users || 10;
+            var suppCnt = lb.support_users || 0;
+            var rps = lb.req_per_sec || 0;
+            var overloaded = Boolean(lb.is_overloaded);
+
+            document.getElementById('kpiMainLoad').innerText = mainCnt + ' / ' + mainMax;
+            document.getElementById('kpiLoadSub').innerText = 'Support: ' + suppCnt + ' người • ' + rps + ' req/s';
+            document.getElementById('kpiOverloadCard').classList.toggle('alert-hot', overloaded);
+
+            var unread = data.unreadAlerts || 0;
+            var alerts = data.alerts || [];
+            document.getElementById('kpiUnreadAlerts').innerText = unread;
+            document.getElementById('kpiTotalAlerts').innerText = 'Tổng ' + alerts.length + ' sự kiện đã ghi';
+            var tabBadge = document.getElementById('tabAlertBadge');
+            if (tabBadge) {
+                tabBadge.innerText = unread;
+                tabBadge.style.display = unread > 0 ? 'inline-block' : 'none';
+            }
+
+            document.getElementById('kpiTotalUnits').innerText = Number(kpi.totalStockUnits || 0).toLocaleString('vi-VN');
+            document.getElementById('kpiSoldUnits').innerText = 'Đã xuất bán: ' + (kpi.totalSold || 0) + ' máy';
+            document.getElementById('kpiLowStock').innerText = kpi.lowStockCount || 0;
+            document.getElementById('kpiOutStock').innerText = 'Hết hàng: ' + (kpi.outOfStockCount || 0) + ' SKU • Đơn: ' + (kpi.totalOrders || 0);
+
+            var liveBox = document.getElementById('overloadLiveBox');
+            var liveTitle = document.getElementById('liveStatusTitle');
+            var liveDesc = document.getElementById('liveStatusDesc');
+            if (overloaded) {
+                liveBox.classList.add('is-overloaded');
+                liveTitle.innerText = '🔥 CẢNH BÁO QUÁ TẢI WEB CHÍNH (' + mainCnt + '/' + mainMax + ' NGƯỜI)';
+                liveDesc.innerText = (lb.overload_reason || 'Traffic vượt ngưỡng') + ' • Đang đẩy ' + suppCnt + ' người dư sang Web Support để không gián đoạn.';
+            } else {
+                liveBox.classList.remove('is-overloaded');
+                liveTitle.innerText = '🟢 Hệ thống Load Balancer ổn định (' + mainCnt + '/' + mainMax + ' người)';
+                liveDesc.innerText = 'Các node hoạt động bình thường: ' + ((lb.active_nodes || []).join(', ') || 'Node-1, Node-2, Node-3');
+            }
+
+            renderAlertsList(alerts);
+            renderInventoryTable();
+            renderOrdersTable(data.orders || []);
+        }
+
+        function renderAlertsList(alerts) {
+            var box = document.getElementById('alertsContainer');
+            if (!alerts || alerts.length === 0) {
+                box.innerHTML = '<div style="padding:1.25rem;text-align:center;color:#64748b;background:#f8fafc;border-radius:12px;">Chưa có thông báo quá tải nào. Khi Web Chính vượt ' + ((__adminData && __adminData.lbStats && __adminData.lbStats.main_max_users) || 10) + ' người hoặc có node sập, cảnh báo sẽ tự động đẩy vào đây.</div>';
+                return;
+            }
+            box.innerHTML = alerts.map(function(a) {
+                return '<div class="alert-card type-' + (a.type || 'OVERLOAD') + (a.read ? ' is-read' : '') + '">' +
+                    '<div class="alert-top">' +
+                        '<span>' + (a.read ? '' : '🔴 ') + escapeHtml(a.title || a.type) + '</span>' +
+                        '<span class="alert-meta">' + escapeHtml(a.time || '') + ' • Main: ' + (a.main_users || 0) + '/' + (a.main_max_users || 10) + ' • Support: ' + (a.support_users || 0) + '</span>' +
+                    '</div>' +
+                    '<div class="alert-msg">' + escapeHtml(a.message || '') + '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        function escapeHtml(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        async function alertsAction(action) {
+            var auth = getAuthObj();
+            if (!auth || !auth.token) return;
+            await fetch('/api/admin/alerts/read', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
+                body: JSON.stringify({ action: action })
+            });
+            showToast(action === 'clear' ? '✓ Đã xóa lịch sử cảnh báo.' : '✓ Đã đánh dấu toàn bộ cảnh báo là đã đọc.');
+            fetchAdminOverview();
+        }
+
+        function renderInventoryTable() {
+            if (!__adminData) return;
+            var tbody = document.getElementById('invTableBody');
+            var kw = (document.getElementById('invSearch').value || '').trim().toLowerCase();
+            var br = document.getElementById('invBrand').value;
+            var st = document.getElementById('invStatus').value;
+
+            var activeFocused = document.activeElement;
+            if (activeFocused && (activeFocused.classList.contains('qty-input') || activeFocused.classList.contains('price-input'))) {
+                return;
+            }
+
+            var list = (__adminData.inventory || []).filter(function(item) {
+                if (br !== 'all' && item.brand !== br) return false;
+                var stock = parseInt(item.stock || 0, 10);
+                if (st === 'out' && stock !== 0) return false;
+                if (st === 'low' && !(stock > 0 && stock <= 5)) return false;
+                if (st === 'ok' && stock <= 5) return false;
+                if (kw) {
+                    var hay = (item.sku + ' ' + item.name + ' ' + item.brand).toLowerCase();
+                    if (!hay.includes(kw)) return false;
+                }
+                return true;
+            });
+
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:1.5rem;">Không tìm thấy sản phẩm khớp bộ lọc.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = list.map(function(item) {
+                var stock = parseInt(item.stock || 0, 10);
+                var pill = stock === 0
+                    ? '<span class="stock-pill stock-out">✕ Hết hàng</span>'
+                    : (stock <= 5 ? '<span class="stock-pill stock-low">⚠ Sắp hết</span>' : '<span class="stock-pill stock-ok">✓ Sẵn hàng</span>');
+                var idxKey = escapeHtml(item.sku);
+                var safeName = escapeHtml(item.name);
+                return '<tr>' +
+                    '<td><strong>' + idxKey + '</strong></td>' +
+                    '<td><div style="font-weight:700;">' + safeName + '</div><div style="font-size:0.74rem;color:#64748b;">' + escapeHtml(item.category) + '</div></td>' +
+                    '<td>' + escapeHtml(item.brand) + '</td>' +
+                    '<td><input type="number" class="price-input" id="pr_' + idxKey + '" value="' + (item.price || 0) + '" step="100000"></td>' +
+                    '<td><strong>' + (item.sold || 0) + '</strong></td>' +
+                    '<td>' + pill + '</td>' +
+                    '<td>' +
+                        '<div class="qty-ctrl">' +
+                            '<button type="button" class="btn-sm" data-name="' + safeName + '" onclick="adjustStock(this.getAttribute(\'data-name\'), -1)">-</button>' +
+                            '<input type="number" min="0" class="qty-input" id="qty_' + idxKey + '" value="' + stock + '">' +
+                            '<button type="button" class="btn-sm" data-name="' + safeName + '" onclick="adjustStock(this.getAttribute(\'data-name\'), 1)">+</button>' +
+                            '<button type="button" class="btn-sm green" data-name="' + safeName + '" data-sku="' + idxKey + '" onclick="saveStockRow(this.getAttribute(\'data-name\'), this.getAttribute(\'data-sku\'))">Lưu</button>' +
+                        '</div>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        async function adjustStock(name, delta) {
+            var auth = getAuthObj();
+            if (!auth || !auth.token) return;
+            var res = await fetch('/api/admin/inventory', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
+                body: JSON.stringify({ name: name, delta: delta })
+            });
+            var data = await res.json();
+            if (data.ok) {
+                showToast('✓ ' + name + ': còn ' + data.item.stock + ' máy');
+                fetchAdminOverview();
+            }
+        }
+
+        async function saveStockRow(name, sku) {
+            var auth = getAuthObj();
+            if (!auth || !auth.token) return;
+            var qEl = document.getElementById('qty_' + sku);
+            var pEl = document.getElementById('pr_' + sku);
+            var stock = qEl ? parseInt(qEl.value || '0', 10) : 0;
+            var price = pEl ? parseInt(pEl.value || '0', 10) : 0;
+            var res = await fetch('/api/admin/inventory', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
+                body: JSON.stringify({ name: name, stock: stock, price: price })
+            });
+            var data = await res.json();
+            if (data.ok) {
+                showToast('✓ Đã lưu kho "' + name + '" (' + data.item.stock + ' máy)');
+                fetchAdminOverview();
+            }
+        }
+
+        async function restockLowItems() {
+            var auth = getAuthObj();
+            if (!auth || !auth.token) return;
+            var res = await fetch('/api/admin/inventory', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
+                body: JSON.stringify({ action: 'restock_low', minStock: 15 })
+            });
+            var data = await res.json();
+            if (data.ok) {
+                showToast('✓ Đã nhập bù lên 15 máy cho ' + data.updated + ' sản phẩm sắp hết/hết hàng.');
+                fetchAdminOverview();
+            }
+        }
+
+        function renderOrdersTable(orders) {
+            var tbody = document.getElementById('ordersTableBody');
+            var activeFocused = document.activeElement;
+            if (activeFocused && activeFocused.classList.contains('order-status-select')) return;
+            if (!orders || orders.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:1.5rem;">Chưa có đơn hàng nào.</td></tr>';
+                return;
+            }
+            var statuses = [
+                'Chờ xác nhận',
+                'Đã tiếp nhận • Đang giao hàng hỏa tốc (2H)',
+                'Đang vận chuyển liên tỉnh',
+                'Đã giao thành công',
+                'Đã hủy (Hoàn kho)'
+            ];
+            tbody.innerHTML = orders.map(function(o) {
+                var itemsTxt = (o.items || []).map(function(it) {
+                    return escapeHtml(it.name) + ' x' + (it.qty || 1);
+                }).join('<br>');
+                var curStatus = o.status || statuses[1];
+                var opts = statuses.slice();
+                if (opts.indexOf(curStatus) === -1) opts.unshift(curStatus);
+                var optHtml = opts.map(function(st) {
+                    return '<option value="' + escapeHtml(st) + '"' + (st === curStatus ? ' selected' : '') + '>' + escapeHtml(st) + '</option>';
+                }).join('');
+                return '<tr>' +
+                    '<td><strong style="color:#7c3aed;">#' + escapeHtml(o.code) + '</strong><div style="font-size:0.72rem;color:#64748b;">' + escapeHtml(o.date || '') + '</div></td>' +
+                    '<td><div style="font-weight:700;">' + escapeHtml(o.name) + '</div><div style="font-size:0.75rem;color:#64748b;">' + escapeHtml(o.phone) + ' • ' + escapeHtml(o.address) + '</div></td>' +
+                    '<td>' + (itemsTxt || '—') + '</td>' +
+                    '<td><strong>' + escapeHtml(o.finalTotal || '') + '</strong><div style="font-size:0.72rem;color:#64748b;">' + escapeHtml(o.method || '') + '</div></td>' +
+                    '<td>' + escapeHtml(o.servedBy || 'CloudMart') + '</td>' +
+                    '<td><select class="order-status-select" style="padding:0.4rem;border-radius:8px;border:1.5px solid #cbd5e1;font-size:0.8rem;font-weight:600;" onchange="updateOrderStatus(\'' + escapeHtml(o.code) + '\', this.value)">' + optHtml + '</select></td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        async function updateOrderStatus(code, status) {
+            var auth = getAuthObj();
+            if (!auth || !auth.token) return;
+            var res = await fetch('/api/admin/orders/status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
+                body: JSON.stringify({ code: code, status: status })
+            });
+            var data = await res.json();
+            if (data.ok) {
+                showToast('✓ Đã cập nhật đơn #' + code + ' → ' + status);
+                fetchAdminOverview();
+            }
+        }
+
+        function initAdminPage() {
+            var auth = getAuthObj();
+            var isAdmin = Boolean(auth && auth.user && auth.user.role === 'admin');
+            document.getElementById('adminLoginGate').style.display = isAdmin ? 'none' : 'block';
+            document.getElementById('adminDashboard').style.display = isAdmin ? 'block' : 'none';
+            document.getElementById('adminLogoutBtn').style.display = isAdmin ? 'inline-flex' : 'none';
+            if (isAdmin) fetchAdminOverview();
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initAdminPage();
+            setInterval(function() {
+                var auth = getAuthObj();
+                if (auth && auth.user && auth.user.role === 'admin') fetchAdminOverview();
+            }, 2500);
+        });
+    </script>
+</body>
+</html>

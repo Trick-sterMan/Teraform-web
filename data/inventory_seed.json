@@ -1,0 +1,1118 @@
+[
+  {
+    "sku": "CM-001",
+    "name": "iPhone 17 Pro Max",
+    "brand": "Apple",
+    "category": "Apple Flagship Chính Hãng VN/A",
+    "price": 38990000,
+    "stock": 15,
+    "sold": 0
+  },
+  {
+    "sku": "CM-002",
+    "name": "iPhone 17 Pro",
+    "brand": "Apple",
+    "category": "Apple Flagship Chính Hãng VN/A",
+    "price": 32990000,
+    "stock": 16,
+    "sold": 0
+  },
+  {
+    "sku": "CM-003",
+    "name": "iPhone 17 Air (Slim 5.6mm)",
+    "brand": "Apple",
+    "category": "iPhone Siêu Mỏng Titanium",
+    "price": 30990000,
+    "stock": 17,
+    "sold": 0
+  },
+  {
+    "sku": "CM-004",
+    "name": "iPhone 17",
+    "brand": "Apple",
+    "category": "iPhone Thế Hệ Mới VN/A",
+    "price": 24990000,
+    "stock": 24,
+    "sold": 0
+  },
+  {
+    "sku": "CM-005",
+    "name": "iPhone 18 Pro Max",
+    "brand": "Apple",
+    "category": "Siêu Flagship Apple Series 18",
+    "price": 42990000,
+    "stock": 19,
+    "sold": 0
+  },
+  {
+    "sku": "CM-006",
+    "name": "iPhone 18 Fold Duo Màn Gập",
+    "brand": "Apple",
+    "category": "Điện Thoại Màn Gập Apple",
+    "price": 68990000,
+    "stock": 9,
+    "sold": 0
+  },
+  {
+    "sku": "CM-007",
+    "name": "iPhone 16 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone Apple Flagship VN/A",
+    "price": 34490000,
+    "stock": 21,
+    "sold": 0
+  },
+  {
+    "sku": "CM-008",
+    "name": "iPhone 16 Pro",
+    "brand": "Apple",
+    "category": "Smartphone Apple Cao Cấp VN/A",
+    "price": 28990000,
+    "stock": 14,
+    "sold": 0
+  },
+  {
+    "sku": "CM-009",
+    "name": "iPhone 16 Plus",
+    "brand": "Apple",
+    "category": "Smartphone Apple Màn Hình Lớn",
+    "price": 25490000,
+    "stock": 15,
+    "sold": 0
+  },
+  {
+    "sku": "CM-010",
+    "name": "iPhone 16",
+    "brand": "Apple",
+    "category": "Smartphone Apple Tiêu Chuẩn VN/A",
+    "price": 21990000,
+    "stock": 20,
+    "sold": 0
+  },
+  {
+    "sku": "CM-011",
+    "name": "iPhone 15 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone Apple Titanium VN/A",
+    "price": 27490000,
+    "stock": 17,
+    "sold": 0
+  },
+  {
+    "sku": "CM-012",
+    "name": "iPhone 15",
+    "brand": "Apple",
+    "category": "Smartphone Apple Phổ Thông VN/A",
+    "price": 18490000,
+    "stock": 22,
+    "sold": 0
+  },
+  {
+    "sku": "CM-013",
+    "name": "iPhone 14 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone Apple Pro Max VN/A",
+    "price": 22990000,
+    "stock": 23,
+    "sold": 0
+  },
+  {
+    "sku": "CM-014",
+    "name": "iPhone 13 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone Apple Pro Max VN/A",
+    "price": 17990000,
+    "stock": 24,
+    "sold": 0
+  },
+  {
+    "sku": "CM-015",
+    "name": "iPhone 13",
+    "brand": "Apple",
+    "category": "Smartphone Apple Phổ Thông VN/A",
+    "price": 12990000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-016",
+    "name": "iPhone 12 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone Apple Pro Max VN/A",
+    "price": 13990000,
+    "stock": 26,
+    "sold": 0
+  },
+  {
+    "sku": "CM-017",
+    "name": "iPhone 11 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone Apple Chính Hãng",
+    "price": 8990000,
+    "stock": 30,
+    "sold": 0
+  },
+  {
+    "sku": "CM-018",
+    "name": "MacBook Pro 16\" M3 Max",
+    "brand": "Apple",
+    "category": "Laptop Apple Chuyên Đồ Họa",
+    "price": 89990000,
+    "stock": 11,
+    "sold": 0
+  },
+  {
+    "sku": "CM-019",
+    "name": "MacBook Pro 14\" M4 (2024)",
+    "brand": "Apple",
+    "category": "Laptop Apple Chuyên Nghiệp",
+    "price": 39990000,
+    "stock": 17,
+    "sold": 0
+  },
+  {
+    "sku": "CM-020",
+    "name": "MacBook Air 13\" M3",
+    "brand": "Apple",
+    "category": "Laptop Apple Siêu Di Động",
+    "price": 26490000,
+    "stock": 18,
+    "sold": 0
+  },
+  {
+    "sku": "CM-021",
+    "name": "iPad Pro 13\" M4 OLED",
+    "brand": "Apple",
+    "category": "Máy Tính Bảng Apple Flagship",
+    "price": 36990000,
+    "stock": 19,
+    "sold": 0
+  },
+  {
+    "sku": "CM-022",
+    "name": "iPad Air 13\" M2 Liquid Retina",
+    "brand": "Apple",
+    "category": "Máy Tính Bảng Apple Đa Năng",
+    "price": 21990000,
+    "stock": 22,
+    "sold": 0
+  },
+  {
+    "sku": "CM-023",
+    "name": "iPad mini 7 (A17 Pro)",
+    "brand": "Apple",
+    "category": "Máy Tính Bảng Apple Mini",
+    "price": 13990000,
+    "stock": 23,
+    "sold": 0
+  },
+  {
+    "sku": "CM-024",
+    "name": "Apple Watch Ultra 2 49mm",
+    "brand": "Apple",
+    "category": "Đồng Hồ Thông Minh Apple Thể Thao",
+    "price": 19890000,
+    "stock": 24,
+    "sold": 0
+  },
+  {
+    "sku": "CM-025",
+    "name": "Apple Watch Series 10 (46mm)",
+    "brand": "Apple",
+    "category": "Đồng Hồ Thông Minh Apple Series 10",
+    "price": 11490000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-026",
+    "name": "AirPods Pro 2 (USB-C)",
+    "brand": "Apple",
+    "category": "Tai Nghe Apple True Wireless ANC",
+    "price": 5490000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-027",
+    "name": "AirPods 4 Chống Ồn Chủ Động (ANC)",
+    "brand": "Apple",
+    "category": "Tai Nghe Apple AirPods 4",
+    "price": 4790000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-028",
+    "name": "AirPods Max (USB-C)",
+    "brand": "Apple",
+    "category": "Tai Nghe Apple Over-Ear USB-C",
+    "price": 12990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-029",
+    "name": "Apple Mac mini M4 2024",
+    "brand": "Apple",
+    "category": "Máy Tính Để Bàn Apple Desktop",
+    "price": 14990000,
+    "stock": 29,
+    "sold": 0
+  },
+  {
+    "sku": "CM-030",
+    "name": "iMac 24\" M4 (2024)",
+    "brand": "Apple",
+    "category": "Máy Tính All-in-One Apple",
+    "price": 34990000,
+    "stock": 20,
+    "sold": 0
+  },
+  {
+    "sku": "CM-031",
+    "name": "Samsung Galaxy S25 Pro Max 5G (Titan AI)",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung Cao Cấp",
+    "price": 31990000,
+    "stock": 21,
+    "sold": 0
+  },
+  {
+    "sku": "CM-032",
+    "name": "Samsung Galaxy S25 Ultra 5G AI",
+    "brand": "Samsung",
+    "category": "Siêu Phẩm Galaxy S25 Series",
+    "price": 34990000,
+    "stock": 14,
+    "sold": 0
+  },
+  {
+    "sku": "CM-033",
+    "name": "Samsung Galaxy S25+ 5G AI",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung Galaxy AI",
+    "price": 26990000,
+    "stock": 15,
+    "sold": 0
+  },
+  {
+    "sku": "CM-034",
+    "name": "Samsung Galaxy S25 5G AI",
+    "brand": "Samsung",
+    "category": "Galaxy AI Flagship Nhỏ Gọn",
+    "price": 21990000,
+    "stock": 24,
+    "sold": 0
+  },
+  {
+    "sku": "CM-035",
+    "name": "Galaxy Z Fold Special Edition",
+    "brand": "Samsung",
+    "category": "Điện Thoại Gập Cao Cấp Samsung",
+    "price": 56990000,
+    "stock": 8,
+    "sold": 0
+  },
+  {
+    "sku": "CM-036",
+    "name": "Samsung Galaxy S24 Ultra 5G AI",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung S24 Series",
+    "price": 27990000,
+    "stock": 18,
+    "sold": 0
+  },
+  {
+    "sku": "CM-037",
+    "name": "Samsung Galaxy S24+ 5G AI",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung Màn Hình Lớn",
+    "price": 21490000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-038",
+    "name": "Samsung Galaxy S24 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung Gọn Nhẹ AI",
+    "price": 16990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-039",
+    "name": "Samsung Galaxy S24 FE 5G (Fan Edition)",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung Cận Cao Cấp",
+    "price": 15990000,
+    "stock": 29,
+    "sold": 0
+  },
+  {
+    "sku": "CM-040",
+    "name": "Samsung Galaxy Z Fold6 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Màn Hình Gập Samsung",
+    "price": 41990000,
+    "stock": 14,
+    "sold": 0
+  },
+  {
+    "sku": "CM-041",
+    "name": "Samsung Galaxy Z Flip6 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Nắp Gập Thời Trang",
+    "price": 24990000,
+    "stock": 21,
+    "sold": 0
+  },
+  {
+    "sku": "CM-042",
+    "name": "Samsung Galaxy S23 Ultra 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Flagship Samsung",
+    "price": 20990000,
+    "stock": 22,
+    "sold": 0
+  },
+  {
+    "sku": "CM-043",
+    "name": "Samsung Galaxy A55 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung Tầm Trung",
+    "price": 9490000,
+    "stock": 32,
+    "sold": 0
+  },
+  {
+    "sku": "CM-044",
+    "name": "Samsung Galaxy A35 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung Phổ Thông 5G",
+    "price": 7490000,
+    "stock": 33,
+    "sold": 0
+  },
+  {
+    "sku": "CM-045",
+    "name": "Samsung Galaxy Watch Ultra 47mm",
+    "brand": "Samsung",
+    "category": "Đồng Hồ Thông Minh Samsung Pro",
+    "price": 15990000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-046",
+    "name": "Samsung Galaxy Watch7 (44mm Bluetooth)",
+    "brand": "Samsung",
+    "category": "Đồng Hồ Thông Minh Thể Thao",
+    "price": 6990000,
+    "stock": 35,
+    "sold": 0
+  },
+  {
+    "sku": "CM-047",
+    "name": "Samsung Galaxy Buds3 Pro",
+    "brand": "Samsung",
+    "category": "Tai Nghe Samsung Flagship AI",
+    "price": 4490000,
+    "stock": 36,
+    "sold": 0
+  },
+  {
+    "sku": "CM-048",
+    "name": "Galaxy Tab S10 Ultra 5G AI",
+    "brand": "Samsung",
+    "category": "Máy Tính Bảng Samsung Flagship",
+    "price": 33990000,
+    "stock": 14,
+    "sold": 0
+  },
+  {
+    "sku": "CM-049",
+    "name": "Samsung Galaxy Ring AI",
+    "brand": "Samsung",
+    "category": "Nhẫn Thông Minh Samsung AI",
+    "price": 9990000,
+    "stock": 26,
+    "sold": 0
+  },
+  {
+    "sku": "CM-050",
+    "name": "Samsung Galaxy Z Fold5 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Màn Gập Samsung",
+    "price": 29990000,
+    "stock": 16,
+    "sold": 0
+  },
+  {
+    "sku": "CM-051",
+    "name": "Samsung Galaxy S23 FE 5G",
+    "brand": "Samsung",
+    "category": "Smartphone Samsung S Series FE",
+    "price": 11990000,
+    "stock": 21,
+    "sold": 0
+  },
+  {
+    "sku": "CM-052",
+    "name": "Samsung Galaxy Watch FE (40mm 2024)",
+    "brand": "Samsung",
+    "category": "Đồng Hồ Thông Minh Samsung FE",
+    "price": 4490000,
+    "stock": 29,
+    "sold": 0
+  },
+  {
+    "sku": "CM-053",
+    "name": "Sony Xperia 1 VI Pro Max (Cinema 4K OLED)",
+    "brand": "Sony",
+    "category": "Điện Thoại Chuyên Nghiệp Sony",
+    "price": 28990000,
+    "stock": 19,
+    "sold": 0
+  },
+  {
+    "sku": "CM-054",
+    "name": "Sony WH-1000XM5 Wireless",
+    "brand": "Sony",
+    "category": "Tai Nghe Chụp Tai Sony Hi-End",
+    "price": 7990000,
+    "stock": 31,
+    "sold": 0
+  },
+  {
+    "sku": "CM-055",
+    "name": "Sony PlayStation 5 (PS5) Slim 1TB",
+    "brand": "Sony",
+    "category": "Máy Chơi Game Sony PS5 Slim",
+    "price": 13490000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-056",
+    "name": "PlayStation Portal Remote Player",
+    "brand": "Sony",
+    "category": "Thiết Bị Remote Play Sony",
+    "price": 5990000,
+    "stock": 33,
+    "sold": 0
+  },
+  {
+    "sku": "CM-057",
+    "name": "PlayStation VR2 Horizon Bundle",
+    "brand": "Sony",
+    "category": "Kính Thực Tế Ảo Sony PS VR2",
+    "price": 14990000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-058",
+    "name": "PlayStation 5 Pro (PS5 Pro) 2TB",
+    "brand": "Sony",
+    "category": "Máy Chơi Game Sony PS5 Pro",
+    "price": 19990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-059",
+    "name": "Sony Xperia 1 VI 5G",
+    "brand": "Sony",
+    "category": "Smartphone Sony Flagship",
+    "price": 31990000,
+    "stock": 17,
+    "sold": 0
+  },
+  {
+    "sku": "CM-060",
+    "name": "Sony WF-1000XM5 True Wireless",
+    "brand": "Sony",
+    "category": "Tai Nghe Nhét Tai Sony ANC",
+    "price": 5990000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-061",
+    "name": "Sony ULT WEAR (WH-ULT900N)",
+    "brand": "Sony",
+    "category": "Tai Nghe Sony Chụp Tai Bass",
+    "price": 3990000,
+    "stock": 26,
+    "sold": 0
+  },
+  {
+    "sku": "CM-062",
+    "name": "Máy ảnh Sony Alpha A7 IV (ILCE-7M4 Body)",
+    "brand": "Sony",
+    "category": "Máy Ảnh Sony Mirrorless Pro",
+    "price": 54990000,
+    "stock": 10,
+    "sold": 0
+  },
+  {
+    "sku": "CM-063",
+    "name": "Tay cầm Sony DualSense Edge Wireless Controller",
+    "brand": "Sony",
+    "category": "Phụ Kiện PlayStation 5 Cao Cấp",
+    "price": 4990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-064",
+    "name": "Loa Bluetooth Di Động Sony ULT FIELD 7",
+    "brand": "Sony",
+    "category": "Loa Di Động Sony Công Suất Lớn",
+    "price": 8990000,
+    "stock": 29,
+    "sold": 0
+  },
+  {
+    "sku": "CM-065",
+    "name": "Máy ảnh Vlog Sony ZV-E10 II (2024)",
+    "brand": "Sony",
+    "category": "Máy Ảnh Vlog Sony APS-C",
+    "price": 24990000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-066",
+    "name": "Dell XPS 16 Pro Max (Core Ultra 9 / RTX 4070)",
+    "brand": "Dell",
+    "category": "Laptop Dell Creator & Doanh Nhân",
+    "price": 68990000,
+    "stock": 9,
+    "sold": 0
+  },
+  {
+    "sku": "CM-067",
+    "name": "Dell XPS 16 9640 Core Ultra",
+    "brand": "Dell",
+    "category": "Laptop Dell Sáng Tạo Nội Dung",
+    "price": 54990000,
+    "stock": 10,
+    "sold": 0
+  },
+  {
+    "sku": "CM-068",
+    "name": "Dell Inspiron 16 Plus Pro",
+    "brand": "Dell",
+    "category": "Laptop Dell Văn Phòng & Đồ Họa",
+    "price": 27990000,
+    "stock": 18,
+    "sold": 0
+  },
+  {
+    "sku": "CM-069",
+    "name": "Dell XPS 13 / 15 Prestige",
+    "brand": "Dell",
+    "category": "Laptop Dell Doanh Nhân Cao Cấp",
+    "price": 39990000,
+    "stock": 19,
+    "sold": 0
+  },
+  {
+    "sku": "CM-070",
+    "name": "Dell Latitude 7450 vPro AI",
+    "brand": "Dell",
+    "category": "Laptop Dell Doanh Nghiệp Siêu Bền",
+    "price": 25990000,
+    "stock": 20,
+    "sold": 0
+  },
+  {
+    "sku": "CM-071",
+    "name": "Alienware m16 R2 Gaming Monster",
+    "brand": "Dell",
+    "category": "Laptop Gaming Dell Alienware",
+    "price": 69990000,
+    "stock": 9,
+    "sold": 0
+  },
+  {
+    "sku": "CM-072",
+    "name": "Dell XPS 13 9340 (2024 Core Ultra 7 OLED)",
+    "brand": "Dell",
+    "category": "Ultrabook Cao Cấp Dell XPS",
+    "price": 41990000,
+    "stock": 14,
+    "sold": 0
+  },
+  {
+    "sku": "CM-073",
+    "name": "Dell XPS 14 9440 (2024 RTX 4050)",
+    "brand": "Dell",
+    "category": "Ultrabook Đồ Họa Dell XPS",
+    "price": 52990000,
+    "stock": 11,
+    "sold": 0
+  },
+  {
+    "sku": "CM-074",
+    "name": "Dell Gaming G15 5530 (Core i7 / RTX 4060)",
+    "brand": "Dell",
+    "category": "Laptop Gaming Dell Hiệu Năng Cao",
+    "price": 27990000,
+    "stock": 16,
+    "sold": 0
+  },
+  {
+    "sku": "CM-075",
+    "name": "Màn hình Dell UltraSharp 27\" 4K U2724D (IPS Black)",
+    "brand": "Dell",
+    "category": "Màn Hình Dell Đồ Họa Chuyên Nghiệp",
+    "price": 11490000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-076",
+    "name": "Dell Inspiron 14 2-in-1 (7440 Xoay Gập 360°)",
+    "brand": "Dell",
+    "category": "Laptop Dell Đa Năng 2-in-1",
+    "price": 18990000,
+    "stock": 26,
+    "sold": 0
+  },
+  {
+    "sku": "CM-077",
+    "name": "Dell Alienware m18 R2 Gaming Monster (2024)",
+    "brand": "Dell",
+    "category": "Laptop Gaming 18\" Cao Cấp Nhất",
+    "price": 109990000,
+    "stock": 10,
+    "sold": 0
+  },
+  {
+    "sku": "CM-078",
+    "name": "ASUS ROG Phone 9 Pro Max (24GB / 1TB Gaming)",
+    "brand": "ASUS",
+    "category": "Smartphone Gaming ASUS ROG Đỉnh Cao",
+    "price": 28990000,
+    "stock": 20,
+    "sold": 0
+  },
+  {
+    "sku": "CM-079",
+    "name": "ASUS ROG Phone 9 Pro 5G",
+    "brand": "ASUS",
+    "category": "Gaming Phone ASUS ROG Flagship",
+    "price": 29990000,
+    "stock": 21,
+    "sold": 0
+  },
+  {
+    "sku": "CM-080",
+    "name": "ASUS ROG Zephyrus G16 OLED",
+    "brand": "ASUS",
+    "category": "Laptop Gaming Mỏng Nhẹ ASUS",
+    "price": 58990000,
+    "stock": 8,
+    "sold": 0
+  },
+  {
+    "sku": "CM-081",
+    "name": "ASUS ROG Strix SCAR Edition",
+    "brand": "ASUS",
+    "category": "Laptop Gaming ASUS Cao Cấp",
+    "price": 89990000,
+    "stock": 9,
+    "sold": 0
+  },
+  {
+    "sku": "CM-082",
+    "name": "ROG Zephyrus G14 Ultra Slim",
+    "brand": "ASUS",
+    "category": "Laptop Gaming 14\" Mỏng Nhẹ",
+    "price": 49990000,
+    "stock": 16,
+    "sold": 0
+  },
+  {
+    "sku": "CM-083",
+    "name": "ASUS ROG Ally X (2024) 1TB",
+    "brand": "ASUS",
+    "category": "Máy Chơi Game Cầm Tay Windows",
+    "price": 23990000,
+    "stock": 23,
+    "sold": 0
+  },
+  {
+    "sku": "CM-084",
+    "name": "ASUS ZenBook Duo OLED 2 Màn Hình",
+    "brand": "ASUS",
+    "category": "Laptop Đột Phá 2 Màn Hình ASUS",
+    "price": 48990000,
+    "stock": 18,
+    "sold": 0
+  },
+  {
+    "sku": "CM-085",
+    "name": "ASUS TUF Gaming A15 (FA507UV Ryzen 9 / RTX 4060)",
+    "brand": "ASUS",
+    "category": "Laptop Gaming ASUS TUF Bền Bỉ",
+    "price": 26990000,
+    "stock": 19,
+    "sold": 0
+  },
+  {
+    "sku": "CM-086",
+    "name": "ASUS ZenBook 14 OLED (UX3405 Core Ultra 7)",
+    "brand": "ASUS",
+    "category": "Laptop Doanh Nhân ASUS Siêu Nhẹ",
+    "price": 31990000,
+    "stock": 20,
+    "sold": 0
+  },
+  {
+    "sku": "CM-087",
+    "name": "ASUS Vivobook S 14 OLED (M5406 AMD Ryzen 7)",
+    "brand": "ASUS",
+    "category": "Laptop Học Tập & Sáng Tạo ASUS",
+    "price": 21990000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-088",
+    "name": "Màn hình ROG Swift OLED 32\" PG32UCDM (4K 240Hz)",
+    "brand": "ASUS",
+    "category": "Màn Hình Gaming ASUS ROG Flagship",
+    "price": 34990000,
+    "stock": 14,
+    "sold": 0
+  },
+  {
+    "sku": "CM-089",
+    "name": "Bàn phím cơ ROG Azoth Wireless 75% Custom",
+    "brand": "ASUS",
+    "category": "Bàn Phím Cơ Custom ASUS ROG",
+    "price": 5990000,
+    "stock": 30,
+    "sold": 0
+  },
+  {
+    "sku": "CM-090",
+    "name": "ASUS ROG Phone 8 Pro (Snapdragon 8 Gen 3)",
+    "brand": "ASUS",
+    "category": "Smartphone Gaming ASUS ROG",
+    "price": 26990000,
+    "stock": 16,
+    "sold": 0
+  },
+  {
+    "sku": "CM-091",
+    "name": "OPPO Find X8 Pro Max 5G (Hasselblad Zoom 120x)",
+    "brand": "OPPO",
+    "category": "Flagship Nhiếp Ảnh OPPO Hasselblad",
+    "price": 26990000,
+    "stock": 17,
+    "sold": 0
+  },
+  {
+    "sku": "CM-092",
+    "name": "OPPO Find N5 5G",
+    "brand": "OPPO",
+    "category": "Điện Thoại Màn Gập Mỏng Nhất Thế Giới",
+    "price": 46990000,
+    "stock": 18,
+    "sold": 0
+  },
+  {
+    "sku": "CM-093",
+    "name": "OPPO Find X8 Pro 5G Flagship Hasselblad",
+    "brand": "OPPO",
+    "category": "Smartphone OPPO Flagship 5G",
+    "price": 29990000,
+    "stock": 19,
+    "sold": 0
+  },
+  {
+    "sku": "CM-094",
+    "name": "OPPO Find X8 5G Mỏng Nhẹ AI",
+    "brand": "OPPO",
+    "category": "Smartphone OPPO Flagship Gọn Nhẹ",
+    "price": 22990000,
+    "stock": 24,
+    "sold": 0
+  },
+  {
+    "sku": "CM-095",
+    "name": "OPPO Find N3 (Màn Hình Gập Flagship)",
+    "brand": "OPPO",
+    "category": "Smartphone Màn Gập Doanh Nhân OPPO",
+    "price": 41990000,
+    "stock": 21,
+    "sold": 0
+  },
+  {
+    "sku": "CM-096",
+    "name": "OPPO Find N3 Flip Nắp Gập Dọc",
+    "brand": "OPPO",
+    "category": "Smartphone Nắp Gập Thời Trang",
+    "price": 18990000,
+    "stock": 26,
+    "sold": 0
+  },
+  {
+    "sku": "CM-097",
+    "name": "OPPO Reno 12 Pro 5G Chuyên Gia Chân Dung AI",
+    "brand": "OPPO",
+    "category": "Smartphone OPPO Reno AI",
+    "price": 16490000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-098",
+    "name": "OPPO Reno 12 5G Màn Cong 3D",
+    "brand": "OPPO",
+    "category": "Smartphone OPPO Tầm Trung 5G",
+    "price": 11990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-099",
+    "name": "OPPO A3 Pro 5G Siêu Bền Chuẩn Quân Đội IP69",
+    "brand": "OPPO",
+    "category": "Smartphone OPPO Siêu Bền Bỉ",
+    "price": 7490000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-100",
+    "name": "Máy tính bảng OPPO Pad 2 Màn 7:5 144Hz",
+    "brand": "OPPO",
+    "category": "Máy Tính Bảng OPPO Cao Cấp",
+    "price": 13990000,
+    "stock": 20,
+    "sold": 0
+  },
+  {
+    "sku": "CM-101",
+    "name": "Tai nghe OPPO Enco X3 Dynaudio Hi-Res",
+    "brand": "OPPO",
+    "category": "Tai Nghe OPPO Flagship Hi-Res",
+    "price": 3990000,
+    "stock": 30,
+    "sold": 0
+  },
+  {
+    "sku": "CM-102",
+    "name": "OPPO Find X6 Pro Hasselblad (Cảm Biến 1-inch)",
+    "brand": "OPPO",
+    "category": "Smartphone OPPO Nhiếp Ảnh Pro",
+    "price": 21990000,
+    "stock": 22,
+    "sold": 0
+  },
+  {
+    "sku": "CM-103",
+    "name": "Huawei Pura 70 Pro Max (Camera 1-inch Kính Kunlun)",
+    "brand": "Huawei",
+    "category": "Flagship Nhiếp Ảnh Cao Cấp Huawei",
+    "price": 27990000,
+    "stock": 21,
+    "sold": 0
+  },
+  {
+    "sku": "CM-104",
+    "name": "Huawei Mate 70 Pro+",
+    "brand": "Huawei",
+    "category": "Flagship Huawei Mate 70 Series",
+    "price": 35990000,
+    "stock": 14,
+    "sold": 0
+  },
+  {
+    "sku": "CM-105",
+    "name": "Huawei Mate XT Ultimate Design (Gập 3 Đầu Tiên)",
+    "brand": "Huawei",
+    "category": "Siêu Phẩm Gập Ba Màn Hình Huawei",
+    "price": 79990000,
+    "stock": 8,
+    "sold": 0
+  },
+  {
+    "sku": "CM-106",
+    "name": "Huawei Pura 70 Ultra Camera Thò Thụt 1-inch",
+    "brand": "Huawei",
+    "category": "Smartphone Nhiếp Ảnh Đỉnh Cao Huawei",
+    "price": 34990000,
+    "stock": 16,
+    "sold": 0
+  },
+  {
+    "sku": "CM-107",
+    "name": "Huawei Pura 70 Pro Kính Kunlun Siêu Bền",
+    "brand": "Huawei",
+    "category": "Smartphone Huawei Pura Series",
+    "price": 24990000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-108",
+    "name": "Huawei Mate 60 Pro Vệ Tinh Hai Chiều",
+    "brand": "Huawei",
+    "category": "Smartphone Huawei Mate Series",
+    "price": 21990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-109",
+    "name": "Huawei Mate X5 Màn Gập Siêu Mỏng",
+    "brand": "Huawei",
+    "category": "Smartphone Màn Gập Huawei",
+    "price": 43990000,
+    "stock": 19,
+    "sold": 0
+  },
+  {
+    "sku": "CM-110",
+    "name": "Đồng hồ Huawei Watch GT 5 Pro Titanium Sapphire",
+    "brand": "Huawei",
+    "category": "Đồng Hồ Thông Minh Cao Cấp",
+    "price": 9990000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-111",
+    "name": "Tai nghe Huawei FreeBuds Pro 3 Kép Hi-Res",
+    "brand": "Huawei",
+    "category": "Tai Nghe Huawei True Wireless ANC",
+    "price": 4990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-112",
+    "name": "Máy tính bảng Huawei MatePad Pro 13.2\" OLED",
+    "brand": "Huawei",
+    "category": "Máy Tính Bảng Đồ Họa Huawei",
+    "price": 21990000,
+    "stock": 22,
+    "sold": 0
+  },
+  {
+    "sku": "CM-113",
+    "name": "Đồng hồ Huawei Watch Fit 3 (2024 AMOLED)",
+    "brand": "Huawei",
+    "category": "Đồng Hồ Thông Minh Thời Trang",
+    "price": 2990000,
+    "stock": 30,
+    "sold": 0
+  },
+  {
+    "sku": "CM-114",
+    "name": "Realme GT 7 Pro Max 5G (Snapdragon 8 Elite 6500mAh)",
+    "brand": "Realme",
+    "category": "Flagship Killer Pin Siêu Khủng",
+    "price": 16990000,
+    "stock": 24,
+    "sold": 0
+  },
+  {
+    "sku": "CM-115",
+    "name": "Realme GT 7 Pro 5G",
+    "brand": "Realme",
+    "category": "Flagship Realme Thế Hệ Mới",
+    "price": 16990000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-116",
+    "name": "Realme GT 6 (Kẻ Hủy Diệt Flagship 6000 nits 120W)",
+    "brand": "Realme",
+    "category": "Smartphone Hiệu Năng Cao Realme",
+    "price": 14990000,
+    "stock": 26,
+    "sold": 0
+  },
+  {
+    "sku": "CM-117",
+    "name": "Realme GT Neo 6 (Snapdragon 7+ Gen 3 Tản Nhiệt Cực Đại)",
+    "brand": "Realme",
+    "category": "Smartphone Gaming Tầm Trung Realme",
+    "price": 9990000,
+    "stock": 34,
+    "sold": 0
+  },
+  {
+    "sku": "CM-118",
+    "name": "Realme 13 Pro+ 5G (Thiết Kế Monet Camera Kép Sony LYT)",
+    "brand": "Realme",
+    "category": "Smartphone Nhiếp Ảnh Realme",
+    "price": 12490000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-119",
+    "name": "Realme 13+ 5G (Dimensity 7300 Energy Chuyên Game 90FPS)",
+    "brand": "Realme",
+    "category": "Smartphone Thể Thao Tốc Độ Realme",
+    "price": 8990000,
+    "stock": 36,
+    "sold": 0
+  },
+  {
+    "sku": "CM-120",
+    "name": "Realme 12 5G (Thiết Kế Đồng Hồ Xa Xỉ 108MP)",
+    "brand": "Realme",
+    "category": "Smartphone Realme Thiết Kế Đẹp",
+    "price": 6890000,
+    "stock": 25,
+    "sold": 0
+  },
+  {
+    "sku": "CM-121",
+    "name": "Realme C67 (Quốc Dân Tầm Trung 108MP Snapdragon)",
+    "brand": "Realme",
+    "category": "Smartphone Realme Quốc Dân",
+    "price": 4990000,
+    "stock": 26,
+    "sold": 0
+  },
+  {
+    "sku": "CM-122",
+    "name": "Realme C65 (Sạc Nhanh 45W Mượt Mà 48 Tháng)",
+    "brand": "Realme",
+    "category": "Smartphone Giá Tốt Bền Bỉ Realme",
+    "price": 3890000,
+    "stock": 27,
+    "sold": 0
+  },
+  {
+    "sku": "CM-123",
+    "name": "Tai nghe Realme Buds Air6 Pro (Driver Kép Chống Ồn 50dB)",
+    "brand": "Realme",
+    "category": "Tai Nghe Không Dây Realme Hi-Res",
+    "price": 1990000,
+    "stock": 28,
+    "sold": 0
+  },
+  {
+    "sku": "CM-124",
+    "name": "Realme 12 Pro+ 5G (Camera Tiềm Vọng Zoom 120x)",
+    "brand": "Realme",
+    "category": "Smartphone Nhiếp Ảnh Realme Pro+",
+    "price": 9490000,
+    "stock": 29,
+    "sold": 0
+  }
+]

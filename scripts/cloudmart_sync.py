@@ -21,6 +21,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).parent.parent
 STATE_FILE = BASE_DIR / "scripts" / "ssl" / "shared_cart_state.json"
 STORE_FILE = BASE_DIR / "scripts" / "ssl" / "shared_store.json"
+INVENTORY_SEED_FILE = BASE_DIR / "data" / "inventory_seed.json"
 _STATE_LOCK = threading.Lock()
 _STORE_LOCK = threading.Lock()
 
@@ -39,21 +40,65 @@ def _verify_password(password, stored_hash):
         return False
 
 
+def _load_inventory_seed():
+    if INVENTORY_SEED_FILE.exists():
+        try:
+            raw = json.loads(INVENTORY_SEED_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                out = {}
+                now_str = time.strftime("%d/%m/%Y %H:%M:%S")
+                for row in raw:
+                    name = str(row.get("name") or "").strip()
+                    if not name:
+                        continue
+                    out[name] = {
+                        "sku": str(row.get("sku") or ""),
+                        "name": name,
+                        "brand": str(row.get("brand") or ""),
+                        "category": str(row.get("category") or ""),
+                        "price": int(row.get("price") or 0),
+                        "stock": int(row.get("stock") if row.get("stock") is not None else 20),
+                        "sold": int(row.get("sold") or 0),
+                        "updatedAt": now_str,
+                    }
+                return out
+        except Exception:
+            pass
+    return {}
+
+
+def _admin_seed_user():
+    return {
+        "id": "u_admin001",
+        "name": "Quản trị viên CloudMart",
+        "phone": "0999888777",
+        "email": "admin@cloudmart.vn",
+        "address": "Trung tâm vận hành AWS CloudMart",
+        "role": "admin",
+        "passwordHash": _hash_password("admin123", "admin2026"),
+        "createdAt": "01/11/2026 08:00:00",
+    }
+
+
 def _default_store():
     demo_uid = "u_demo001"
     return {
         "users": [
+            _admin_seed_user(),
             {
                 "id": demo_uid,
                 "name": "Nguyễn Minh Khôi",
                 "phone": "0901234567",
                 "email": "demo@cloudmart.vn",
                 "address": "227 Nguyễn Văn Cừ, Q.5, TP.HCM",
+                "role": "customer",
                 "passwordHash": _hash_password("123456", "demo2026"),
                 "createdAt": "2026-11-01 09:00:00",
-            }
+            },
         ],
         "sessions": {},
+        "inventory": _load_inventory_seed(),
+        "overload_alerts": [],
         "orders": [
             {
                 "code": "CMD8899",
@@ -82,6 +127,39 @@ def _default_store():
     }
 
 
+def _normalize_store_locked(data):
+    """Ensure schema upgrades (admin user, roles, 124-SKU inventory, overload_alerts)."""
+    changed = False
+    data.setdefault("users", [])
+    data.setdefault("sessions", {})
+    data.setdefault("orders", [])
+    data.setdefault("inventory", {})
+    data.setdefault("overload_alerts", [])
+
+    has_admin = False
+    for u in data["users"]:
+        if "role" not in u:
+            u["role"] = "admin" if u.get("email", "").lower() == "admin@cloudmart.vn" else "customer"
+            changed = True
+        if u.get("role") == "admin":
+            has_admin = True
+    if not has_admin:
+        data["users"].insert(0, _admin_seed_user())
+        changed = True
+
+    seed_inv = _load_inventory_seed()
+    inv = data["inventory"]
+    if isinstance(inv, dict):
+        for k, v in seed_inv.items():
+            if k not in inv:
+                inv[k] = v
+                changed = True
+    else:
+        data["inventory"] = seed_inv
+        changed = True
+    return data, changed
+
+
 def _read_store_locked():
     if not STORE_FILE.exists():
         data = _default_store()
@@ -91,9 +169,9 @@ def _read_store_locked():
     try:
         data = json.loads(STORE_FILE.read_text(encoding="utf-8"))
         if isinstance(data, dict):
-            data.setdefault("users", [])
-            data.setdefault("sessions", {})
-            data.setdefault("orders", [])
+            data, changed = _normalize_store_locked(data)
+            if changed:
+                _write_store_locked(data)
             return data
     except Exception:
         pass
@@ -116,8 +194,50 @@ def _public_user(u):
         "phone": u.get("phone"),
         "email": u.get("email"),
         "address": u.get("address", ""),
+        "role": u.get("role", "customer"),
         "createdAt": u.get("createdAt", ""),
     }
+
+
+def record_overload_alert(alert_type, title, message, main_cnt=0, main_max=10, supp_cnt=0, rps=0.0):
+    """Push server overload/failover/recovery notifications exclusively for Admin inbox."""
+    with _STORE_LOCK:
+        store = _read_store_locked()
+        alerts = store.setdefault("overload_alerts", [])
+        alert_obj = {
+            "id": f"alt_{secrets.token_hex(4)}",
+            "type": str(alert_type or "OVERLOAD"),
+            "title": str(title or "Cảnh báo hệ thống"),
+            "message": str(message or ""),
+            "main_users": int(main_cnt or 0),
+            "main_max_users": int(main_max or 10),
+            "support_users": int(supp_cnt or 0),
+            "rps": round(float(rps or 0.0), 1),
+            "time": time.strftime("%H:%M:%S %d/%m/%Y"),
+            "read": True if alert_type == "RECOVER" else False,
+        }
+        alerts.insert(0, alert_obj)
+        store["overload_alerts"] = alerts[:50]
+        _write_store_locked(store)
+        return alert_obj
+
+
+def _require_admin(handler, raw_path=""):
+    tok = _extract_token(handler)
+    if not tok and raw_path:
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(raw_path).query)
+        tok = (qs.get("token", [""])[0] or "").strip()
+    if not tok:
+        return None
+    with _STORE_LOCK:
+        store = _read_store_locked()
+        uid = store["sessions"].get(tok)
+        if not uid:
+            return None
+        user_obj = next((u for u in store["users"] if u.get("id") == uid), None)
+        if user_obj and user_obj.get("role") == "admin":
+            return _public_user(user_obj)
+    return None
 
 
 def _send_json(handler, status, payload, extra_cookies=None):
@@ -239,6 +359,7 @@ def handle_auth_request(handler, path, method):
                 "phone": phone,
                 "email": email,
                 "address": address,
+                "role": "customer",
                 "passwordHash": _hash_password(password),
                 "createdAt": time.strftime("%d/%m/%Y %H:%M:%S"),
             }
@@ -345,8 +466,33 @@ def handle_orders_request(handler, raw_path, method):
         body = _read_json_body(handler)
         code = str(body.get("code") or f"CMD{secrets.randbelow(9000) + 1000}").lstrip("#").upper()
         tok = _extract_token(handler)
+        items = body.get("items") or []
         with _STORE_LOCK:
             store = _read_store_locked()
+            inv = store.get("inventory", {})
+            now_str = time.strftime("%d/%m/%Y %H:%M:%S")
+            # Validate stock before deducting
+            for it in items:
+                iname = str(it.get("name") or "").strip()
+                qty = max(1, int(it.get("qty") or 1))
+                if iname in inv:
+                    avail = int(inv[iname].get("stock") or 0)
+                    if avail < qty:
+                        _send_json(handler, 409, {
+                            "ok": False,
+                            "error": f'Sản phẩm "{iname}" chỉ còn {avail} máy trong kho (bạn đặt {qty})!',
+                        })
+                        return
+
+            # Deduct inventory stock
+            for it in items:
+                iname = str(it.get("name") or "").strip()
+                qty = max(1, int(it.get("qty") or 1))
+                if iname in inv:
+                    inv[iname]["stock"] = max(0, int(inv[iname].get("stock") or 0) - qty)
+                    inv[iname]["sold"] = int(inv[iname].get("sold") or 0) + qty
+                    inv[iname]["updatedAt"] = now_str
+
             uid = store["sessions"].get(tok) if tok else body.get("userId")
             order_record = {
                 "code": code,
@@ -355,7 +501,7 @@ def handle_orders_request(handler, raw_path, method):
                 "phone": str(body.get("phone") or "").strip(),
                 "address": str(body.get("address") or "").strip(),
                 "method": str(body.get("method") or "VietQR").strip(),
-                "items": body.get("items") or [],
+                "items": items,
                 "subTotal": str(body.get("subTotal") or ""),
                 "discount": str(body.get("discount") or ""),
                 "finalTotal": str(body.get("finalTotal") or ""),
@@ -373,6 +519,160 @@ def handle_orders_request(handler, raw_path, method):
     _send_json(handler, 405, {"ok": False, "error": "Method not allowed"})
 
 
+def _fetch_lb_stats_safe():
+    try:
+        import ssl
+        import urllib.request
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        with urllib.request.urlopen("https://127.0.0.1:7443/lb-stats", context=ctx, timeout=0.6) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return {}
+
+
+def handle_inventory_public(handler, method):
+    """Handle GET /api/inventory for live storefront stock display."""
+    if method != "GET":
+        _send_json(handler, 405, {"ok": False, "error": "Method not allowed"})
+        return
+    with _STORE_LOCK:
+        store = _read_store_locked()
+        inv = store.get("inventory", {})
+    _send_json(handler, 200, {"ok": True, "items": inv})
+
+
+def handle_admin_request(handler, path_only, raw_path, method):
+    """Handle Admin-only APIs (/api/admin/overview, /inventory, /orders/status, /alerts/read)."""
+    admin_user = _require_admin(handler, raw_path)
+    if not admin_user:
+        _send_json(handler, 403, {"ok": False, "error": "Yêu cầu quyền Quản trị viên (Admin)."})
+        return
+
+    if path_only == "/api/admin/overview" and method == "GET":
+        lb_stats = _fetch_lb_stats_safe()
+        with _STORE_LOCK:
+            store = _read_store_locked()
+            inv_dict = store.get("inventory", {})
+            inv_list = sorted(inv_dict.values(), key=lambda x: x.get("sku", ""))
+            alerts = list(store.get("overload_alerts", []))
+            orders = list(reversed(store.get("orders", [])))
+
+        unread = sum(1 for a in alerts if not a.get("read"))
+        total_units = sum(int(i.get("stock") or 0) for i in inv_list)
+        low_cnt = sum(1 for i in inv_list if 0 < int(i.get("stock") or 0) <= 5)
+        out_cnt = sum(1 for i in inv_list if int(i.get("stock") or 0) == 0)
+        sold_units = sum(int(i.get("sold") or 0) for i in inv_list)
+        _send_json(handler, 200, {
+            "ok": True,
+            "admin": admin_user,
+            "lbStats": lb_stats,
+            "alerts": alerts,
+            "unreadAlerts": unread,
+            "kpi": {
+                "totalSkus": len(inv_list),
+                "totalStockUnits": total_units,
+                "lowStockCount": low_cnt,
+                "outOfStockCount": out_cnt,
+                "totalSold": sold_units,
+                "totalOrders": len(orders),
+            },
+            "inventory": inv_list,
+            "orders": orders[:50],
+        })
+        return
+
+    if path_only == "/api/admin/inventory" and method == "POST":
+        body = _read_json_body(handler)
+        action = str(body.get("action") or "").strip()
+        now_str = time.strftime("%d/%m/%Y %H:%M:%S")
+        with _STORE_LOCK:
+            store = _read_store_locked()
+            inv = store.get("inventory", {})
+            if action == "restock_low":
+                target_min = max(1, int(body.get("minStock") or 15))
+                updated_cnt = 0
+                for item in inv.values():
+                    if int(item.get("stock") or 0) <= 5:
+                        item["stock"] = target_min
+                        item["updatedAt"] = now_str
+                        updated_cnt += 1
+                _write_store_locked(store)
+                _send_json(handler, 200, {"ok": True, "updated": updated_cnt})
+                return
+
+            name = str(body.get("name") or "").strip()
+            if name not in inv:
+                _send_json(handler, 404, {"ok": False, "error": f'Không tìm thấy sản phẩm "{name}" trong kho.'})
+                return
+            if "delta" in body and body.get("delta") is not None:
+                new_stock = max(0, int(inv[name].get("stock") or 0) + int(body.get("delta") or 0))
+            else:
+                new_stock = max(0, int(body.get("stock") if body.get("stock") is not None else inv[name].get("stock") or 0))
+            inv[name]["stock"] = new_stock
+            if "price" in body and body.get("price") is not None:
+                inv[name]["price"] = max(0, int(body.get("price") or 0))
+            inv[name]["updatedAt"] = now_str
+            _write_store_locked(store)
+            _send_json(handler, 200, {"ok": True, "item": inv[name]})
+        return
+
+    if path_only == "/api/admin/orders/status" and method == "POST":
+        body = _read_json_body(handler)
+        code = str(body.get("code") or "").lstrip("#").upper()
+        new_status = str(body.get("status") or "").strip()
+        if not code or not new_status:
+            _send_json(handler, 400, {"ok": False, "error": "Thiếu mã đơn hàng hoặc trạng thái mới."})
+            return
+        now_str = time.strftime("%d/%m/%Y %H:%M:%S")
+        with _STORE_LOCK:
+            store = _read_store_locked()
+            inv = store.get("inventory", {})
+            target = next((o for o in store["orders"] if str(o.get("code", "")).upper() == code), None)
+            if not target:
+                _send_json(handler, 404, {"ok": False, "error": f"Không tìm thấy đơn #{code}."})
+                return
+            old_cancelled = "hủy" in str(target.get("status", "")).lower()
+            now_cancelled = "hủy" in new_status.lower()
+            if not old_cancelled and now_cancelled:
+                for it in (target.get("items") or []):
+                    iname = str(it.get("name") or "").strip()
+                    qty = max(1, int(it.get("qty") or 1))
+                    if iname in inv:
+                        inv[iname]["stock"] = int(inv[iname].get("stock") or 0) + qty
+                        inv[iname]["sold"] = max(0, int(inv[iname].get("sold") or 0) - qty)
+                        inv[iname]["updatedAt"] = now_str
+            elif old_cancelled and not now_cancelled:
+                for it in (target.get("items") or []):
+                    iname = str(it.get("name") or "").strip()
+                    qty = max(1, int(it.get("qty") or 1))
+                    if iname in inv:
+                        inv[iname]["stock"] = max(0, int(inv[iname].get("stock") or 0) - qty)
+                        inv[iname]["sold"] = int(inv[iname].get("sold") or 0) + qty
+                        inv[iname]["updatedAt"] = now_str
+            target["status"] = new_status
+            _write_store_locked(store)
+        _send_json(handler, 200, {"ok": True, "order": target})
+        return
+
+    if path_only == "/api/admin/alerts/read" and method == "POST":
+        body = _read_json_body(handler)
+        action = str(body.get("action") or "read").strip()
+        with _STORE_LOCK:
+            store = _read_store_locked()
+            if action == "clear":
+                store["overload_alerts"] = []
+            else:
+                for a in store.get("overload_alerts", []):
+                    a["read"] = True
+            _write_store_locked(store)
+        _send_json(handler, 200, {"ok": True})
+        return
+
+    _send_json(handler, 404, {"ok": False, "error": "Unknown admin endpoint"})
+
+
 def route_api_request(handler, raw_path, method):
     """Dispatch /api/* endpoints uniformly across LB, Main, and Support servers."""
     path_only = raw_path.split("?")[0].rstrip("/")
@@ -384,6 +684,12 @@ def route_api_request(handler, raw_path, method):
         return True
     if path_only == "/api/orders":
         handle_orders_request(handler, raw_path, method)
+        return True
+    if path_only == "/api/inventory":
+        handle_inventory_public(handler, method)
+        return True
+    if path_only.startswith("/api/admin/"):
+        handle_admin_request(handler, path_only, raw_path, method)
         return True
     return False
 
@@ -613,6 +919,40 @@ def get_auth_modal_widget():
   #cm-auth-nav-btn.logged-in {
     background: linear-gradient(135deg, #ecfdf5, #d1fae5); border-color: #34d399; color: #065f46;
   }
+  #cm-auth-nav-btn.is-admin {
+    background: linear-gradient(135deg, #eef2ff, #e0e7ff); border-color: #818cf8; color: #3730a3;
+  }
+  #cm-admin-nav-btn {
+    display: none; align-items: center; gap: 6px; text-decoration: none !important;
+    background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc !important;
+    border: 1.5px solid #475569; padding: 0.45rem 0.9rem; border-radius: 9999px;
+    font-weight: 800; font-size: 0.82rem; cursor: pointer; transition: 0.2s; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  }
+  #cm-admin-nav-btn:hover { transform: translateY(-1px); border-color: #f97316; }
+  #cm-admin-nav-btn.visible { display: inline-flex; }
+  #cm-admin-unread-badge {
+    display: none; background: #ef4444; color: #fff; font-size: 0.72rem; font-weight: 800;
+    padding: 1px 6px; border-radius: 9999px; animation: cmPulseBadge 1.5s infinite;
+  }
+  #cm-admin-unread-badge.has-alerts { display: inline-block; }
+  @keyframes cmPulseBadge {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+  }
+  .cm-admin-fill {
+    width: 100%; margin-top: 0.5rem; background: #f5f3ff; color: #5b21b6; border: 1px dashed #a78bfa;
+    padding: 0.55rem; border-radius: 10px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+  }
+  .cm-admin-panel {
+    background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc;
+    border-radius: 14px; padding: 1rem; margin-bottom: 1rem; border: 1px solid rgba(249, 115, 22, 0.45);
+  }
+  .cm-alert-row {
+    background: rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.55rem 0.75rem;
+    margin-top: 0.5rem; font-size: 0.78rem; border-left: 3px solid #f97316;
+  }
+  .cm-alert-row.recover { border-left-color: #22c55e; }
   #cmAuthModal {
     position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(6px);
     z-index: 1000000; display: none; align-items: center; justify-content: center; padding: 1rem;
@@ -681,7 +1021,8 @@ def get_auth_modal_widget():
           <input type="password" id="cmLoginPass" placeholder="Nhập mật khẩu...">
         </div>
         <button type="button" class="cm-auth-submit" onclick="window.submitCmLogin()">🔐 Đăng nhập ngay</button>
-        <button type="button" class="cm-demo-fill" onclick="window.fillCmDemoAccount()">⚡ Dùng tài khoản Demo (demo@cloudmart.vn / 123456)</button>
+        <button type="button" class="cm-demo-fill" onclick="window.fillCmDemoAccount()">⚡ Dùng tài khoản Khách hàng Demo (demo@cloudmart.vn / 123456)</button>
+        <button type="button" class="cm-admin-fill" onclick="window.fillCmAdminAccount()">🛡️ Dùng tài khoản Admin (admin@cloudmart.vn / admin123)</button>
       </div>
 
       <div id="cmRegPane" style="display:none;">
@@ -719,6 +1060,20 @@ def get_auth_modal_widget():
           <button type="button" onclick="window.logoutCmAuth()" style="background:#fff;border:1px solid #fca5a5;color:#dc2626;padding:0.4rem 0.75rem;border-radius:8px;font-weight:700;font-size:0.78rem;cursor:pointer;">Đăng xuất</button>
         </div>
       </div>
+
+      <div id="cmAdminBox" class="cm-admin-panel" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0.5rem;">
+          <div style="font-weight:800;font-size:0.92rem;color:#fb923c;">🛡️ Trung Tâm Quản Trị Admin</div>
+          <span id="cmAdminModalUnread" style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;">0 cảnh báo mới</span>
+        </div>
+        <div id="cmAdminLiveSummary" style="font-size:0.78rem;color:#cbd5e1;margin-bottom:0.65rem;">Đang tải trạng thái hệ thống &amp; tồn kho...</div>
+        <div id="cmAdminAlertsPreview" style="max-height:150px;overflow-y:auto;margin-bottom:0.75rem;"></div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <a href="/admin/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl(window.location.origin).replace(window.location.pathname + window.location.search, '/admin/');" style="flex:1;text-align:center;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;text-decoration:none;padding:0.6rem 0.8rem;border-radius:10px;font-weight:800;font-size:0.82rem;">📦 Mở Quản Lý Kho &amp; Quá Tải (/admin/)</a>
+          <button type="button" onclick="window.markAdminAlertsRead()" style="background:rgba(255,255,255,0.12);color:#e2e8f0;border:1px solid rgba(255,255,255,0.2);padding:0.6rem 0.75rem;border-radius:10px;font-weight:700;font-size:0.78rem;cursor:pointer;">✓ Đã đọc</button>
+        </div>
+      </div>
+
       <h4 style="margin:0 0 0.65rem;font-size:0.95rem;font-weight:800;color:#0f172a;">📦 Lịch Sử Đơn Hàng Của Bạn</h4>
       <div id="cmUserOrdersList" style="font-size:0.84rem;color:#475569;">Đang tải đơn hàng...</div>
     </div>
@@ -727,15 +1082,23 @@ def get_auth_modal_widget():
 <script>
 (function() {
   function mountNavAuthBtn() {
-    if (document.getElementById('cm-auth-nav-btn')) return;
     var nav = document.querySelector('header .nav-menu') || document.querySelector('header .nav-container');
     if (!nav) return;
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'cm-auth-nav-btn';
-    btn.onclick = window.openCmAuthModal;
-    btn.innerHTML = '<span>👤</span><span id="cm-auth-nav-label">Đăng nhập</span>';
-    nav.appendChild(btn);
+    if (!document.getElementById('cm-admin-nav-btn')) {
+      var admLink = document.createElement('a');
+      admLink.id = 'cm-admin-nav-btn';
+      admLink.href = '/admin/';
+      admLink.innerHTML = '<span>🛡️ Quản trị</span><span id="cm-admin-unread-badge">0</span>';
+      nav.appendChild(admLink);
+    }
+    if (!document.getElementById('cm-auth-nav-btn')) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'cm-auth-nav-btn';
+      btn.onclick = window.openCmAuthModal;
+      btn.innerHTML = '<span>👤</span><span id="cm-auth-nav-label">Đăng nhập</span>';
+      nav.appendChild(btn);
+    }
     window.__cmRefreshAuthUI();
   }
 
@@ -747,21 +1110,40 @@ def get_auth_modal_widget():
     return null;
   };
 
+  window.__cmIsAdmin = function() {
+    var auth = window.getCmAuth();
+    return Boolean(auth && auth.user && auth.user.role === 'admin');
+  };
+
   window.__cmRefreshAuthUI = function() {
     var auth = window.getCmAuth();
+    var isAdmin = window.__cmIsAdmin();
     var btn = document.getElementById('cm-auth-nav-btn');
     var lbl = document.getElementById('cm-auth-nav-label');
+    var admBtn = document.getElementById('cm-admin-nav-btn');
     if (btn && lbl) {
       if (auth && auth.user) {
         btn.classList.add('logged-in');
-        lbl.textContent = auth.user.name;
+        btn.classList.toggle('is-admin', isAdmin);
+        lbl.textContent = isAdmin ? ('🛡️ ' + auth.user.name) : auth.user.name;
       } else {
-        btn.classList.remove('logged-in');
+        btn.classList.remove('logged-in', 'is-admin');
         lbl.textContent = 'Đăng nhập';
       }
     }
+    if (admBtn) {
+      admBtn.classList.toggle('visible', isAdmin);
+    }
+    if (!isAdmin) {
+      var lbBanner = document.getElementById('cm-lb-banner');
+      var lbPill = document.getElementById('cm-lb-pill');
+      if (lbBanner) lbBanner.style.display = 'none';
+      if (lbPill) lbPill.style.display = 'none';
+    } else {
+      refreshAdminBadge();
+    }
     // Auto-fill checkout fields if empty
-    if (auth && auth.user) {
+    if (auth && auth.user && !isAdmin) {
       var n = document.getElementById('custName');
       var p = document.getElementById('custPhone');
       var a = document.getElementById('custAddress');
@@ -769,6 +1151,57 @@ def get_auth_modal_widget():
       if (p && !p.value.trim()) p.value = auth.user.phone || '';
       if (a && !a.value.trim()) a.value = auth.user.address || '';
     }
+  };
+
+  async function refreshAdminBadge() {
+    var auth = window.getCmAuth();
+    if (!auth || !auth.user || auth.user.role !== 'admin') return;
+    try {
+      var headers = auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {};
+      var res = await fetch('/api/admin/overview', { headers: headers, cache: 'no-store' });
+      if (!res.ok) return;
+      var data = await res.json();
+      var unread = data.unreadAlerts || 0;
+      var badge = document.getElementById('cm-admin-unread-badge');
+      if (badge) {
+        badge.textContent = unread;
+        badge.classList.toggle('has-alerts', unread > 0);
+      }
+      var mUnread = document.getElementById('cmAdminModalUnread');
+      if (mUnread) mUnread.textContent = unread + ' cảnh báo mới';
+      var sumEl = document.getElementById('cmAdminLiveSummary');
+      if (sumEl && data.kpi) {
+        var lb = data.lbStats || {};
+        sumEl.innerHTML = 'Web chính: <b>' + (lb.main_users || 0) + '/' + (lb.main_max_users || 10) + '</b> người • Support: <b>' + (lb.support_users || 0) + '</b> • Kho: <b>' + data.kpi.totalStockUnits + '</b> máy (' + data.kpi.lowStockCount + ' sắp hết)';
+      }
+      var prevEl = document.getElementById('cmAdminAlertsPreview');
+      if (prevEl) {
+        var alerts = (data.alerts || []).slice(0, 5);
+        if (alerts.length === 0) {
+          prevEl.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;">Hệ thống ổn định, chưa có cảnh báo quá tải.</div>';
+        } else {
+          prevEl.innerHTML = alerts.map(function(a) {
+            return '<div class="cm-alert-row ' + (a.type === 'RECOVER' ? 'recover' : '') + '">' +
+              '<div style="display:flex;justify-content:space-between;font-weight:700;"><span>' + (a.title || a.type) + '</span><span style="color:#94a3b8;">' + (a.time || '') + '</span></div>' +
+              '<div style="color:#e2e8f0;margin-top:2px;">' + (a.message || '') + '</div>' +
+            '</div>';
+          }).join('');
+        }
+      }
+    } catch (e) {}
+  }
+
+  window.markAdminAlertsRead = async function() {
+    var auth = window.getCmAuth();
+    if (!auth || !auth.token) return;
+    try {
+      await fetch('/api/admin/alerts/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
+        body: JSON.stringify({ action: 'read' })
+      });
+      refreshAdminBadge();
+    } catch (e) {}
   };
 
   window.openCmAuthModal = function() {
@@ -779,8 +1212,13 @@ def get_auth_modal_widget():
     if (auth && auth.user) {
       document.getElementById('cmAuthGuestView').style.display = 'none';
       document.getElementById('cmAuthUserView').style.display = 'block';
-      document.getElementById('cmUserFullName').innerText = auth.user.name;
+      document.getElementById('cmUserFullName').innerText = auth.user.name + (auth.user.role === 'admin' ? ' (Admin)' : '');
       document.getElementById('cmUserMeta').innerText = (auth.user.phone || '') + ' • ' + (auth.user.email || '');
+      var admBox = document.getElementById('cmAdminBox');
+      if (admBox) {
+        admBox.style.display = (auth.user.role === 'admin') ? 'block' : 'none';
+        if (auth.user.role === 'admin') refreshAdminBadge();
+      }
       loadUserOrders(auth.user.id);
     } else {
       document.getElementById('cmAuthGuestView').style.display = 'block';
@@ -811,6 +1249,11 @@ def get_auth_modal_widget():
   window.fillCmDemoAccount = function() {
     document.getElementById('cmLoginIdent').value = 'demo@cloudmart.vn';
     document.getElementById('cmLoginPass').value = '123456';
+  };
+
+  window.fillCmAdminAccount = function() {
+    document.getElementById('cmLoginIdent').value = 'admin@cloudmart.vn';
+    document.getElementById('cmLoginPass').value = 'admin123';
   };
 
   function showAuthErr(msg) {
@@ -901,6 +1344,9 @@ def get_auth_modal_widget():
 
   document.addEventListener('DOMContentLoaded', mountNavAuthBtn);
   if (document.readyState !== 'loading') mountNavAuthBtn();
+  setInterval(function() {
+    if (window.__cmIsAdmin && window.__cmIsAdmin()) refreshAdminBadge();
+  }, 4000);
 })();
 </script>
 """
@@ -941,30 +1387,25 @@ def build_overload_widget(
     is_overloaded=False,
     is_direct_main=False,
 ):
-    """Build the modern glassmorphism overload alert bar & dual backup portal switch buttons."""
+    """Build Admin-only overload alert bar & monitoring pill (hidden on regular web visitor accounts)."""
     show_banner = is_overflow or is_overloaded
-    init_display = 'flex' if show_banner else 'none'
-
     if is_overflow:
-        init_title = f"TRANG CHÍNH ĐÃ ĐẦY ({main_cnt}/{main_max} NGƯỜI)"
-        init_sub = f"Đã chuyển bạn sang <b>{node_name}</b> (cổng {node_port}). Chuyển nhanh cổng hỗ trợ:"
-    elif show_banner:
-        init_title = f"TRANG CHÍNH ĐÃ ĐẦY ({main_cnt}/{main_max} NGƯỜI)"
-        init_sub = "Chọn cổng dự phòng bên cạnh để trải nghiệm mượt hơn (giữ 100% Giỏ hàng & Đăng nhập):"
+        init_title = f"[ADMIN] QUÁ TẢI TRANG CHÍNH ({main_cnt}/{main_max} NGƯỜI)"
+        init_sub = f"Traffic dư đang chuyển qua <b>{node_name}</b> (cổng {node_port}). Mở Trang Quản Trị hoặc kiểm tra các cổng:"
     else:
-        init_title = "TRANG CHÍNH ĐÃ ĐẦY"
-        init_sub = "Chọn cổng dự phòng bên cạnh để trải nghiệm mượt hơn:"
+        init_title = f"[ADMIN] CẢNH BÁO QUÁ TẢI ({main_cnt}/{main_max} NGƯỜI)"
+        init_sub = "Trang chính đã chạm ngưỡng tải. Xem chi tiết & chuyển cổng kiểm tra tại Admin:"
 
-    active1_badge = '<span class="cm-active-tag">✓ Đang ở đây</span>' if node_port == node2_port else '<span class="cm-go-arrow">Vào ngay →</span>'
-    active2_badge = '<span class="cm-active-tag">✓ Đang ở đây</span>' if node_port == node3_port else '<span class="cm-go-arrow">Vào ngay →</span>'
-    pill_init = f'Server: <b>{node_name}</b> • Web chính: <b>{main_cnt}/{main_max}</b> người | Support: <b>{supp_cnt}</b>'
+    active1_badge = '<span class="cm-active-tag">✓ Node này</span>' if node_port == node2_port else '<span class="cm-go-arrow">Mở →</span>'
+    active2_badge = '<span class="cm-active-tag">✓ Node này</span>' if node_port == node3_port else '<span class="cm-go-arrow">Mở →</span>'
+    pill_init = f'[Admin Monitor] Server: <b>{node_name}</b> • Web chính: <b>{main_cnt}/{main_max}</b> | Support: <b>{supp_cnt}</b>'
 
     return f"""
-<!-- CloudMart Modern Overload Portal Switcher -->
+<!-- CloudMart Admin-Only Overload Alert Bar -->
 <style>
   #cm-lb-banner {{
     position: relative; z-index: 1000;
-    display: {init_display}; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
+    display: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
     color: #f8fafc; padding: 10px 20px;
     border-bottom: 2px solid rgba(249, 115, 22, 0.55);
@@ -1039,7 +1480,8 @@ def build_overload_widget(
     color: #e2e8f0; padding: 7px 14px; border-radius: 999px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 12px; border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); display: flex; align-items: center; gap: 7px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); display: none; align-items: center; gap: 7px;
+    cursor: pointer; text-decoration: none;
   }}
   #cm-lb-dot {{ width: 8px; height: 8px; border-radius: 50%; background: {'#ef4444' if show_banner else '#22c55e'}; }}
   @media (max-width: 720px) {{
@@ -1084,10 +1526,10 @@ def build_overload_widget(
     </div>
   </div>
 </div>
-<div id="cm-lb-pill">
+<a id="cm-lb-pill" href="/admin/" title="Mở trang Quản Trị Admin">
   <span id="cm-lb-dot"></span>
   <span id="cm-lb-pill-text">{pill_init}</span>
-</div>
+</a>
 <script>
 (function() {{
   let dismissed = false;
@@ -1105,31 +1547,35 @@ def build_overload_widget(
   const closeBtn = document.querySelector('#cm-lb-banner .cm-close');
   if (closeBtn) closeBtn.addEventListener('click', () => {{ dismissed = true; }});
   async function checkLb() {{
+    const isAdmin = (typeof window.__cmIsAdmin === 'function') && window.__cmIsAdmin();
+    const banner = document.getElementById('cm-lb-banner');
+    const pillBox = document.getElementById('cm-lb-pill');
+    if (!isAdmin) {{
+      if (banner) banner.style.display = 'none';
+      if (pillBox) pillBox.style.display = 'none';
+      return;
+    }}
+    if (pillBox) pillBox.style.display = 'flex';
     try {{
       const res = await fetch('/lb-stats', {{ cache: 'no-store' }});
       if (!res.ok) return;
       const st = await res.json();
-      const banner = document.getElementById('cm-lb-banner');
       const titleEl = document.getElementById('cm-lb-title');
       const text = document.getElementById('cm-lb-text');
       const dot = document.getElementById('cm-lb-dot');
       const pill = document.getElementById('cm-lb-pill-text');
       if (pill && st.main_max_users) {{
-        pill.innerHTML = 'Server: <b>{node_name}</b> • Web chính: <b>' + st.main_users + '/' + st.main_max_users + '</b> người | Support: <b>' + st.support_users + '</b>';
+        pill.innerHTML = '🛡️ Admin: <b>{node_name}</b> • Web chính: <b>' + st.main_users + '/' + st.main_max_users + '</b> | Support: <b>' + st.support_users + '</b>';
       }}
       const overloadedNow = st.is_overloaded || isOverflow || (isDirectMain && st.main_max_users && st.main_users >= st.main_max_users);
       if (overloadedNow) {{
         if (dot) dot.style.background = '#ef4444';
         if (banner && !dismissed) {{
           if (titleEl && st.main_max_users) {{
-            titleEl.textContent = 'TRANG CHÍNH ĐÃ ĐẦY (' + st.main_users + '/' + st.main_max_users + ' NGƯỜI)';
+            titleEl.textContent = '[ADMIN] CẢNH BÁO QUÁ TẢI (' + st.main_users + '/' + st.main_max_users + ' NGƯỜI)';
           }}
           if (text) {{
-            if (isOverflow) {{
-              text.innerHTML = 'Đã chuyển bạn sang <b>{node_name}</b> (cổng {node_port}). Chuyển nhanh cổng hỗ trợ:';
-            }} else {{
-              text.innerHTML = 'Chọn cổng dự phòng bên cạnh để trải nghiệm mượt hơn (giữ 100% Giỏ hàng & Đăng nhập):';
-            }}
+            text.innerHTML = 'Node phục vụ: <b>{node_name}</b> (:' + '{node_port}' + '). Traffic dư đang tự động cân bằng sang các cổng hỗ trợ:';
           }}
           banner.style.display = 'flex';
         }}
@@ -1140,7 +1586,7 @@ def build_overload_widget(
       }}
     }} catch(e) {{}}
   }}
-  if (isDirectMain) checkLb();
+  checkLb();
   setInterval(checkLb, 1500);
 }})();
 </script>
@@ -1148,7 +1594,7 @@ def build_overload_widget(
 
 
 def build_backup_badge(node_name, node_port, lb_port=7443, peer_port=9444, peer_label="Cổng Hỗ Trợ 2"):
-    """Build sleek floating dock pill when accessing a Support portal directly (9443/9444)."""
+    """Build Admin-only floating dock pill when accessing a Support portal directly (9443/9444)."""
     return f"""
 <style>
   #cm-backup-dock {{
@@ -1160,7 +1606,7 @@ def build_backup_badge(node_name, node_port, lb_port=7443, peer_port=9444, peer_
     font-size: 12.5px; font-weight: 600;
     box-shadow: 0 12px 28px rgba(15, 23, 42, 0.4);
     border: 1px solid rgba(96, 165, 250, 0.45);
-    display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+    display: none; flex-wrap: wrap; align-items: center; gap: 9px;
   }}
   .cm-dock-dot {{ width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; flex-shrink: 0; }}
   .cm-dock-btn {{
@@ -1173,10 +1619,20 @@ def build_backup_badge(node_name, node_port, lb_port=7443, peer_port=9444, peer_
 </style>
 <div id="cm-backup-dock">
   <span class="cm-dock-dot"></span>
-  <span>Cổng dự phòng: <b>{node_name}</b> (:{node_port})</span>
+  <span>🛡️ Admin Node: <b>{node_name}</b> (:{node_port})</span>
   <a class="cm-dock-btn cm-dock-peer" href="https://localhost:{peer_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{peer_port}');">🟣 {peer_label} (:{peer_port})</a>
-  <a class="cm-dock-btn cm-dock-lb" id="cm-return-lb" href="https://localhost:{lb_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{lb_port}');">⚡ Về Cổng Chính (:{lb_port}) →</a>
+  <a class="cm-dock-btn cm-dock-lb" id="cm-return-lb" href="https://localhost:{lb_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{lb_port}');">⚡ Về LB (:{lb_port}) →</a>
 </div>
+<script>
+(function() {{
+  function syncDock() {{
+    var d = document.getElementById('cm-backup-dock');
+    if (d) d.style.display = (typeof window.__cmIsAdmin === 'function' && window.__cmIsAdmin()) ? 'flex' : 'none';
+  }}
+  syncDock();
+  setInterval(syncDock, 1500);
+}})();
+</script>
 """
 
 

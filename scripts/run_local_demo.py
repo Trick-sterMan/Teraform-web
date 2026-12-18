@@ -79,6 +79,11 @@ class ALBHandler(http.server.BaseHTTPRequestHandler):
         if clean.startswith('checkout/'):
             return DEMO_DIR / "checkout" / clean[len('checkout/'):]
 
+        if clean == 'admin' or clean == 'admin/':
+            return DEMO_DIR / "admin" / "index.html"
+        if clean.startswith('admin/'):
+            return DEMO_DIR / "admin" / clean[len('admin/'):]
+
         if clean.startswith('assets/'):
             asset = clean[len('assets/'):]
             for base in [DEMO_DIR / "assets",
