@@ -963,19 +963,23 @@ def build_overload_widget(
 <!-- CloudMart Modern Overload Portal Switcher -->
 <style>
   #cm-lb-banner {{
-    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-    z-index: 999999; display: {init_display}; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 41, 59, 0.96) 100%);
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    color: #f8fafc; padding: 12px 18px; border-radius: 18px;
-    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(249, 115, 22, 0.48), 0 0 24px rgba(234, 88, 12, 0.25);
+    position: relative; z-index: 1000;
+    display: {init_display}; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #f8fafc; padding: 10px 20px;
+    border-bottom: 2px solid rgba(249, 115, 22, 0.55);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    max-width: 96vw; width: max-content;
-    animation: cmSlideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    width: 100%; box-sizing: border-box;
+    animation: cmSlideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }}
+  #cm-lb-inner {{
+    width: 100%; max-width: 1240px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   }}
   @keyframes cmSlideDown {{
-    from {{ opacity: 0; transform: translate(-50%, -18px); }}
-    to {{ opacity: 1; transform: translate(-50%, 0); }}
+    from {{ opacity: 0; transform: translateY(-100%); }}
+    to {{ opacity: 1; transform: translateY(0); }}
   }}
   .cm-alert-left {{ display: flex; align-items: center; gap: 11px; min-width: 230px; }}
   .cm-fire-badge {{
@@ -1044,39 +1048,41 @@ def build_overload_widget(
   }}
 </style>
 <div id="cm-lb-banner">
-  <div class="cm-alert-left">
-    <div class="cm-fire-badge">🔥</div>
-    <div>
-      <div class="cm-alert-title">
-        <span id="cm-lb-title">{init_title}</span>
-        <span class="cm-live-chip">LIVE</span>
+  <div id="cm-lb-inner">
+    <div class="cm-alert-left">
+      <div class="cm-fire-badge">🔥</div>
+      <div>
+        <div class="cm-alert-title">
+          <span id="cm-lb-title">{init_title}</span>
+          <span class="cm-live-chip">LIVE</span>
+        </div>
+        <div class="cm-alert-sub" id="cm-lb-text">{init_sub}</div>
       </div>
-      <div class="cm-alert-sub" id="cm-lb-text">{init_sub}</div>
+    </div>
+    <div id="cm-lb-links">
+      <a class="cm-portal-btn cm-portal-1" id="cm-backup-1" href="https://localhost:{node2_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{node2_port}');">
+        <div class="cm-portal-top">
+          <span class="cm-portal-name"><span class="cm-portal-dot"></span>Cổng Hỗ Trợ 1</span>
+          <span class="cm-port-chip">:{node2_port}</span>
+        </div>
+        <div class="cm-portal-bottom">
+          <span>localhost:{node2_port}</span>
+          {active1_badge}
+        </div>
+      </a>
+      <a class="cm-portal-btn cm-portal-2" id="cm-backup-2" href="https://localhost:{node3_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{node3_port}');">
+        <div class="cm-portal-top">
+          <span class="cm-portal-name"><span class="cm-portal-dot"></span>Cổng Hỗ Trợ 2</span>
+          <span class="cm-port-chip">:{node3_port}</span>
+        </div>
+        <div class="cm-portal-bottom">
+          <span>localhost:{node3_port}</span>
+          {active2_badge}
+        </div>
+      </a>
+      <button class="cm-close" onclick="document.getElementById('cm-lb-banner').style.display='none'" title="Ẩn thông báo">✕</button>
     </div>
   </div>
-  <div id="cm-lb-links">
-    <a class="cm-portal-btn cm-portal-1" id="cm-backup-1" href="https://localhost:{node2_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{node2_port}');">
-      <div class="cm-portal-top">
-        <span class="cm-portal-name"><span class="cm-portal-dot"></span>Cổng Hỗ Trợ 1</span>
-        <span class="cm-port-chip">:{node2_port}</span>
-      </div>
-      <div class="cm-portal-bottom">
-        <span>localhost:{node2_port}</span>
-        {active1_badge}
-      </div>
-    </a>
-    <a class="cm-portal-btn cm-portal-2" id="cm-backup-2" href="https://localhost:{node3_port}/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:{node3_port}');">
-      <div class="cm-portal-top">
-        <span class="cm-portal-name"><span class="cm-portal-dot"></span>Cổng Hỗ Trợ 2</span>
-        <span class="cm-port-chip">:{node3_port}</span>
-      </div>
-      <div class="cm-portal-bottom">
-        <span>localhost:{node3_port}</span>
-        {active2_badge}
-      </div>
-    </a>
-  </div>
-  <button class="cm-close" onclick="document.getElementById('cm-lb-banner').style.display='none'" title="Ẩn thông báo">✕</button>
 </div>
 <div id="cm-lb-pill">
   <span id="cm-lb-dot"></span>
@@ -1087,6 +1093,10 @@ def build_overload_widget(
   let dismissed = false;
   const isOverflow = {'true' if is_overflow else 'false'};
   const isDirectMain = {'true' if is_direct_main else 'false'};
+  const bannerEl = document.getElementById('cm-lb-banner');
+  if (bannerEl && document.body && document.body.firstElementChild !== bannerEl) {{
+    document.body.insertBefore(bannerEl, document.body.firstChild);
+  }}
   const suffix = window.location.pathname + window.location.search;
   const b1 = document.getElementById('cm-backup-1');
   const b2 = document.getElementById('cm-backup-2');

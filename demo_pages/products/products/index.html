@@ -468,8 +468,8 @@
         /* Live Purchase Notification (Social Proof Toast) */
         .live-sales-toast {
             position: fixed;
-            bottom: 1.5rem;
-            left: 1.5rem;
+            bottom: 4.35rem;
+            left: 1rem;
             background: rgba(255, 255, 255, 0.95);
             backdrop-filter: blur(10px);
             border: 1.5px solid #cbd5e1;
@@ -924,7 +924,8 @@
         .product-img-box {
             background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
             border-radius: 18px !important;
-            padding: 1.5rem 1rem !important;
+            height: 245px !important;
+            padding: 3.1rem 1rem 1rem !important;
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
@@ -940,40 +941,52 @@
         }
         .product-img {
             max-width: 100% !important;
-            height: 200px !important;
+            max-height: 100% !important;
+            width: auto !important;
+            height: auto !important;
             object-fit: contain !important;
+            border-radius: 8px;
             transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
         .product-card:hover .product-img {
-            transform: scale(1.08) !important;
+            transform: scale(1.06) !important;
         }
         .tag-badge {
             position: absolute;
-            top: 1rem;
-            left: 1rem;
+            top: 1.85rem !important;
+            left: 1.8rem !important;
+            max-width: calc(100% - 11.4rem);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
             background: linear-gradient(135deg, #ef4444, #f59e0b) !important;
             color: white !important;
-            font-size: 0.72rem !important;
+            font-size: 0.7rem !important;
             font-weight: 800 !important;
-            padding: 0.28rem 0.65rem !important;
+            padding: 0.25rem 0.6rem !important;
             border-radius: 9999px !important;
             box-shadow: 0 4px 10px rgba(239, 68, 68, 0.3) !important;
-            z-index: 2;
+            z-index: 4;
         }
         .stock-tag {
             position: absolute;
-            top: 1rem;
-            right: 1rem;
+            top: 1.85rem !important;
+            right: 4rem !important;
             background: rgba(255, 255, 255, 0.95) !important;
             backdrop-filter: blur(6px);
             color: #059669 !important;
-            font-size: 0.7rem !important;
+            font-size: 0.68rem !important;
             font-weight: 800 !important;
-            padding: 0.25rem 0.55rem !important;
+            padding: 0.22rem 0.52rem !important;
             border-radius: 9999px !important;
             border: 1px solid #a7f3d0 !important;
             box-shadow: 0 2px 6px rgba(0,0,0,0.06) !important;
-            z-index: 2;
+            z-index: 4;
+        }
+        .btn-wishlist {
+            top: 1.7rem !important;
+            right: 1.7rem !important;
+            z-index: 5 !important;
         }
         .product-category {
             font-size: 0.75rem !important;
