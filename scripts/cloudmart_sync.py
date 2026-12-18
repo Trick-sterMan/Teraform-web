@@ -849,9 +849,9 @@ def get_head_sync_script():
     }
   };
 
-  window.__cmBuildSyncUrl = function(baseOrigin) {
+  window.__cmBuildSyncUrl = function(baseOrigin, customPath) {
     var payload = readLocalPayload();
-    var path = window.location.pathname + window.location.search;
+    var path = (typeof customPath === 'string' && customPath) ? customPath : (window.location.pathname + window.location.search);
     var existingHash = (window.location.hash || '').replace(/[#&]?cm_state=[^&]+/, '').replace(/^&/, '');
     var encoded = window.__cmEncodeState(payload);
     var finalHash = existingHash
@@ -1069,7 +1069,7 @@ def get_auth_modal_widget():
         <div id="cmAdminLiveSummary" style="font-size:0.78rem;color:#cbd5e1;margin-bottom:0.65rem;">Đang tải trạng thái hệ thống &amp; tồn kho...</div>
         <div id="cmAdminAlertsPreview" style="max-height:150px;overflow-y:auto;margin-bottom:0.75rem;"></div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <a href="/admin/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl(window.location.origin).replace(window.location.pathname + window.location.search, '/admin/');" style="flex:1;text-align:center;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;text-decoration:none;padding:0.6rem 0.8rem;border-radius:10px;font-weight:800;font-size:0.82rem;">📦 Mở Quản Lý Kho &amp; Quá Tải (/admin/)</a>
+          <a href="https://localhost:6443/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:6443', '/');" style="flex:1;text-align:center;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;text-decoration:none;padding:0.6rem 0.8rem;border-radius:10px;font-weight:800;font-size:0.82rem;">📦 Mở Admin Riêng (:6443)</a>
           <button type="button" onclick="window.markAdminAlertsRead()" style="background:rgba(255,255,255,0.12);color:#e2e8f0;border:1px solid rgba(255,255,255,0.2);padding:0.6rem 0.75rem;border-radius:10px;font-weight:700;font-size:0.78rem;cursor:pointer;">✓ Đã đọc</button>
         </div>
       </div>
@@ -1087,8 +1087,11 @@ def get_auth_modal_widget():
     if (!document.getElementById('cm-admin-nav-btn')) {
       var admLink = document.createElement('a');
       admLink.id = 'cm-admin-nav-btn';
-      admLink.href = '/admin/';
-      admLink.innerHTML = '<span>🛡️ Quản trị</span><span id="cm-admin-unread-badge">0</span>';
+      admLink.href = 'https://localhost:6443/';
+      admLink.onclick = function() {
+        if (window.__cmBuildSyncUrl) this.href = window.__cmBuildSyncUrl('https://localhost:6443', '/');
+      };
+      admLink.innerHTML = '<span>🛡️ Admin (:6443)</span><span id="cm-admin-unread-badge">0</span>';
       nav.appendChild(admLink);
     }
     if (!document.getElementById('cm-auth-nav-btn')) {
@@ -1526,7 +1529,7 @@ def build_overload_widget(
     </div>
   </div>
 </div>
-<a id="cm-lb-pill" href="/admin/" title="Mở trang Quản Trị Admin">
+<a id="cm-lb-pill" href="https://localhost:6443/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:6443', '/');" title="Mở Local Riêng Admin (:6443)">
   <span id="cm-lb-dot"></span>
   <span id="cm-lb-pill-text">{pill_init}</span>
 </a>

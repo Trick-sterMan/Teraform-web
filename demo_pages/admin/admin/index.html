@@ -332,13 +332,13 @@
     <header class="admin-header">
         <div class="header-inner">
             <div class="brand">
-                <a href="/" class="brand-logo">🛒 CloudMart</a>
-                <span class="brand-badge">ADMIN OPERATIONS &amp; INVENTORY</span>
+                <a href="/" class="brand-logo">🛡️ CloudMart Admin</a>
+                <span class="brand-badge" id="adminPortBadge">ADMIN LOCAL :6443</span>
             </div>
             <div class="header-nav">
-                <a href="/" class="nav-pill">🏠 Trang chủ</a>
-                <a href="/products/" class="nav-pill">📱 Sản phẩm</a>
-                <a href="/checkout/" class="nav-pill">💳 Thanh toán</a>
+                <a href="https://localhost:7443/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:7443', '/');" class="nav-pill">🏠 Web Bán Hàng (:7443)</a>
+                <a href="https://localhost:7443/products/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:7443', '/products/');" class="nav-pill">📱 Sản phẩm</a>
+                <a href="https://localhost:7443/checkout/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:7443', '/checkout/');" class="nav-pill">💳 Thanh toán</a>
                 <button type="button" id="adminLogoutBtn" class="nav-pill danger" style="display:none;" onclick="adminLogout()">Đăng xuất Admin</button>
             </div>
         </div>
@@ -831,6 +831,10 @@
         }
 
         function initAdminPage() {
+            var badge = document.getElementById('adminPortBadge');
+            if (badge && window.location.port) {
+                badge.innerText = 'ADMIN PORT :' + window.location.port;
+            }
             var auth = getAuthObj();
             var isAdmin = Boolean(auth && auth.user && auth.user.role === 'admin');
             document.getElementById('adminLoginGate').style.display = isAdmin ? 'none' : 'block';
