@@ -21,7 +21,10 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from admin_portal import init_console_utf8, ensure_ssl_files
 from cloudmart_sync import inject_head_sync, route_api_request, get_sync_toast_script
+
+init_console_utf8()
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 ADMIN_PORT = 6443
@@ -42,20 +45,7 @@ def ts(): return datetime.now().strftime('%H:%M:%S')
 
 
 def ensure_ssl_cert():
-    SSL_DIR.mkdir(parents=True, exist_ok=True)
-    if not CERT_FILE.exists() or not KEY_FILE.exists():
-        print(clr("🔐 Tạo SSL certificate tự ký...", 'yellow'))
-        r = subprocess.run([
-            "openssl", "req", "-x509", "-newkey", "rsa:2048",
-            "-keyout", str(KEY_FILE), "-out", str(CERT_FILE),
-            "-days", "365", "-nodes",
-            "-subj", "/C=VN/ST=HCM/L=HoChiMinh/O=CloudMart/OU=Admin/CN=localhost"
-        ], capture_output=True, text=True)
-        if r.returncode != 0:
-            print(clr(f"❌ Lỗi tạo SSL: {r.stderr}", 'red'))
-            sys.exit(1)
-        print(clr("✅ SSL cert đã tạo!", 'green'))
-    return str(CERT_FILE), str(KEY_FILE)
+    return ensure_ssl_files(CERT_FILE, KEY_FILE, BASE_DIR)
 
 
 class AdminHandler(http.server.BaseHTTPRequestHandler):
@@ -132,8 +122,50 @@ class AdminHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _proxy_ha_admin(self, method):
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        target_url = f"https://127.0.0.1:{LB_PORT}{self.path}"
+        body_bytes = None
+        if method == 'POST':
+            length = int(self.headers.get('Content-Length', '0') or 0)
+            body_bytes = self.rfile.read(length) if length > 0 else b'{}'
+        req = urllib.request.Request(target_url, data=body_bytes, method=method)
+        for h in ('Cookie', 'Content-Type'):
+            v = self.headers.get(h)
+            if v:
+                req.add_header(h, v)
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=3) as resp:
+                data = resp.read()
+                self.send_response(resp.status)
+                for k, v in resp.headers.items():
+                    if k.lower() not in ('transfer-encoding', 'connection', 'content-length'):
+                        self.send_header(k, v)
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+        except urllib.error.HTTPError as e:
+            data = e.read()
+            self.send_response(e.code)
+            self.send_header('Content-Type', e.headers.get('Content-Type', 'application/json; charset=utf-8'))
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except Exception:
+            msg = json.dumps({"error": "Chưa chạy Load Balancer HA (cổng 7443)"}).encode('utf-8')
+            self.send_response(503)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(msg)))
+            self.end_headers()
+            self.wfile.write(msg)
+
     def do_GET(self):
         path_only = self.path.split('?')[0].split('#')[0].rstrip('/')
+        if path_only == '/ha-admin' or path_only.startswith('/ha-admin/') or path_only.startswith('/api/ha-admin/'):
+            self._proxy_ha_admin('GET')
+            return
         if path_only == '/lb-stats':
             self._send_lb_stats_proxy()
             return
@@ -155,6 +187,10 @@ class AdminHandler(http.server.BaseHTTPRequestHandler):
         self._send_file(fp)
 
     def do_POST(self):
+        path_only = self.path.split('?')[0].split('#')[0].rstrip('/')
+        if path_only == '/ha-admin' or path_only.startswith('/ha-admin/') or path_only.startswith('/api/ha-admin/'):
+            self._proxy_ha_admin('POST')
+            return
         if route_api_request(self, self.path, 'POST'):
             return
         self.send_error(404)
@@ -182,8 +218,9 @@ def main():
 ╚══════════════════════════════════════════════════════════╝""", 'bold', 'magenta'))
 
     print(f"""
-  {clr('🌐 Admin URL:', 'cyan')}   {clr(f'https://localhost:{ADMIN_PORT}/', 'bold', 'cyan')}
-  {clr('🔐 Tài khoản:', 'yellow')}   admin@cloudmart.vn  /  admin123
+  {clr('🌐 Admin Kho & Đơn hàng:', 'cyan')}   {clr(f'https://localhost:{ADMIN_PORT}/', 'bold', 'cyan')}
+  {clr('🛡️  Admin Ngưỡng & Backup HA:', 'cyan')} {clr(f'https://localhost:{ADMIN_PORT}/ha-admin', 'bold', 'yellow')}
+  {clr('🔐 Tài khoản:', 'yellow')}   admin@cloudmart.vn (hoặc admin)  /  admin123
   {clr('📦 Kho dữ liệu:', 'blue')} {BASE_DIR / 'scripts' / 'ssl' / 'shared_store.json'}
 
   {clr('Tách biệt hoàn toàn khỏi 3 local Web Khách hàng:', 'green')}

@@ -19,7 +19,10 @@ from pathlib import Path
 from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent))
+from admin_portal import init_console_utf8, ensure_ssl_files
 from cloudmart_sync import inject_head_sync, inject_before_body_end, build_overload_widget, route_api_request
+
+init_console_utf8()
 
 # ─── Cấu hình ─────────────────────────────────────────────────────────────────
 PORT      = 8443
@@ -41,20 +44,7 @@ def ts(): return datetime.now().strftime('%H:%M:%S')
 
 # ─── SSL Certificate ───────────────────────────────────────────────────────────
 def ensure_ssl_cert():
-    SSL_DIR.mkdir(parents=True, exist_ok=True)
-    if not CERT_FILE.exists() or not KEY_FILE.exists():
-        print(clr("🔐 Tạo SSL certificate tự ký...", 'yellow'))
-        r = subprocess.run([
-            "openssl", "req", "-x509", "-newkey", "rsa:2048",
-            "-keyout", str(KEY_FILE), "-out", str(CERT_FILE),
-            "-days", "365", "-nodes",
-            "-subj", "/C=VN/ST=HCM/L=HoChiMinh/O=CloudMart/OU=Demo/CN=localhost"
-        ], capture_output=True, text=True)
-        if r.returncode != 0:
-            print(clr(f"❌ Lỗi tạo SSL: {r.stderr}", 'red'))
-            sys.exit(1)
-        print(clr("✅ SSL cert đã tạo!", 'green'))
-    return str(CERT_FILE), str(KEY_FILE)
+    return ensure_ssl_files(CERT_FILE, KEY_FILE, BASE_DIR)
 
 # ─── ALB Handler ───────────────────────────────────────────────────────────────
 class ALBHandler(http.server.BaseHTTPRequestHandler):

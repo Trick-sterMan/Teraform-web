@@ -39,14 +39,17 @@ Dự án nhóm triển khai kiến trúc Application Load Balancer (ALB) định
 - `scripts/` — Chứa kịch bản User Data cài Nginx và bộ công cụ giả lập chạy offline trên Windows & macOS:
   - `run_cloud_emulator.py` — Cloud Network Console (cổng `8090`), kiểm thử Security Group & chia sẻ LAN.
   - `run_local_demo.py` — Web Chính / ALB Chính (cổng `8443`).
-  - `run_ha_local.py` — Load Balancer HA (cổng `7443`) + 2 cổng Hỗ trợ dự phòng (`9443`, `9444`).
-  - `ha_test.py` — Giám sát HA (`monitor`) & giả lập tải/tấn công (`stress`).
-- `certs/` — Chứng chỉ SSL/TLS tự ký chuẩn UTF-8 phục vụ kiểm thử HTTPS.
-- `demo_pages/` — Mã nguồn giao diện HTML của 3 phân hệ thương mại điện tử.
+  - `run_ha_local.py` — Load Balancer HA (cổng `7443`) + 2 cổng Hỗ trợ dự phòng (`9443`, `9444`) + Cổng điều khiển HA `/ha-admin`.
+  - `run_admin_local.py` — Cổng Quản trị Admin riêng biệt (cổng `6443`): Quản lý kho 124 SKU, đơn hàng, cảnh báo quá tải & liên kết `/ha-admin`.
+  - `admin_portal.py` — Hệ thống quản lý số người truy cập, ngưỡng quá tải và thêm cổng/máy local backup khác (`/ha-admin`).
+  - `attack_max.py` — Công cụ giả lập bắn 1 lượt đồng loạt đạt max người.
+  - `ha_test.py` — Giám sát HA (`monitor`) & giả lập tải (`stress`).
+- `certs/` — Chứng chỉ SSL/TLS tự ký chuẩn UTF-8 phục vụ kiểm thử HTTPS (tự động dùng chung trên Windows & macOS).
+- `demo_pages/` — Mã nguồn giao diện HTML của 3 phân hệ thương mại điện tử và trang Admin (`demo_pages/admin/`).
 
 ---
 
-## 🚀 Hướng dẫn chạy thử nghiệm (Không cần tài khoản AWS / Visa)
+## 🚀 Hướng dẫn chạy thử nghiệm (Windows & macOS — Không cần AWS / Visa)
 
 ### 1. Kiểm tra cú pháp Terraform (chung cho cả Windows & macOS)
 ```bash
@@ -62,31 +65,29 @@ Mở các tab Terminal trong VS Code tại thư mục dự án:
 | Vai trò | Terminal | Lệnh Windows | Lệnh macOS | Cổng truy cập |
 | :--- | :---: | :--- | :--- | :--- |
 | **Web Chính (Main)** | Tab 1 | `py scripts\run_local_demo.py` | `python3 scripts/run_local_demo.py` | `https://localhost:8443/` |
-| **HA Load Balancer & Support** | Tab 2 | `py scripts\run_ha_local.py` | `python3 scripts/run_ha_local.py` | `https://localhost:7443/` (và `9443`, `9444`) |
-| **Giả lập Mạng Lõi & Cloud** | Tab 3 | `py scripts\run_cloud_emulator.py` | `python3 scripts/run_cloud_emulator.py` | `http://localhost:8090/` (và IP LAN Wi-Fi) |
-| **Theo dõi HA (Monitor)** | Tab 4 | `py scripts\ha_test.py monitor` | `python3 scripts/ha_test.py monitor` | Dashboard Terminal |
-| **Giả lập quá tải / tấn công** | Tab 5 | `py scripts\ha_test.py stress 20` | `python3 scripts/ha_test.py stress 20` | Kích hoạt ngưỡng >10 người & hiện 2 link Support |
+| **HA Load Balancer & Backup** | Tab 2 | `py scripts\run_ha_local.py` | `python3 scripts/run_ha_local.py` | `https://localhost:7443/` (Backup: `9443`, `9444`) |
+| **Admin Riêng (Kho & HA Control)** | Tab 3 | `py scripts\run_admin_local.py` | `python3 scripts/run_admin_local.py` | `https://localhost:6443/` & `/ha-admin` |
+| **Giả lập Mạng Lõi & Cloud** | Tab 4 | `py scripts\run_cloud_emulator.py` | `python3 scripts/run_cloud_emulator.py` | `http://localhost:8090/` (và IP LAN Wi-Fi) |
+| **Theo dõi HA (Monitor)** | Tab 5 | `py scripts\ha_test.py monitor` | `python3 scripts/ha_test.py monitor` | Dashboard Terminal |
+| **Giả lập tấn công 1 lượt max người** | Tab 6 | `py scripts\attack_max.py` | `python3 scripts/attack_max.py` | Bắn 1 lượt 20 người (hoặc `attack_max.py 50 --host <IP>`) |
 
-Tab 1: py scripts\run_local_demo.py — Máy chủ Web Chính (Cổng 8443)
-Làm gì:
- -Chạy trang web bán hàng chính (Node-1), xử lý cả 3 trang: Trang chủ (/), Sản phẩm (/products/), Thanh toán (/checkout/).
--Khi nào đụng tới: Khi muốn giả lập sập web chính để thử tính năng dự phòng HA, bạn sang Tab này bấm Ctrl + C tắt nó đi.
+---
 
-Tab 2: py scripts\run_ha_local.py — Bộ Cân Bằng Tải & 2 Cổng Dự Phòng (Cổng 7443, 9443, 9444)
-Làm gì: Đây là "bộ não" quan trọng nhất của hệ thống:
--Mở cổng 7443 làm điểm vào duy nhất cho khách truy cập.
--Chạy ngầm sẵn 2 máy chủ dự phòng ở cổng 9443 (Support 1) và 9444 (Support 2).
--Tự kiểm tra sức khỏe mỗi 2 giây: Nếu Tab 1 bị sập hoặc quá 10 người, nó tự đẩy khách sang 9443/9444 và bật bảng thông báo đỏ trên web.
+## 🛡️ Cách hoạt động của Tài khoản Admin & Quản lý Quá tải / Backup Local
 
-Tab 3: py scripts\run_cloud_emulator.py — Màn hình Giả lập Mạng Lõi & Cloud (Cổng 8090)
-Làm gì: Mở giao diện Cloud Console (http://localhost:8090/) để:
--Vẽ sơ đồ mạng VPC (10.0.0.0/16), 2 Subnet, Load Balancer và 3 EC2 đọc từ code Terraform.
--Cho phép bấm kiểm thử tường lửa (Security Group) xem cổng nào được mở (443, 80), cổng nào bị chặn (22, vào thẳng EC2).
--In sẵn IP Wi-Fi thật để máy khác kết nối chung.
+Hệ thống Admin được thiết kế gồm **2 màn hình phối hợp nhịp nhàng** (hoạt động đồng bộ trên cả Windows và macOS):
 
-Tab 4: py scripts\ha_test.py monitor — Bảng Theo Dõi Trạng Thái HA
-Làm gì: Hiện bảng thống kê trực tiếp trên Terminal để nhìn thấy:
--Có bao nhiêu người đang vào Web Chính (x/10 người) và Web Support.
--Máy chủ nào đang ONLINE (xanh) hay OFFLINE (đỏ).
+### 1. Cổng Quản trị Kho & Cảnh báo Quá tải (`https://localhost:6443/`)
+* **Tài khoản:** `admin@cloudmart.vn` | **Mật khẩu:** `admin123`
+* Theo dõi tồn kho trực tiếp 124 sản phẩm (`data/inventory_seed.json`), cập nhật trạng thái đơn hàng và nhận cảnh báo khi Web Chính bị quá tải hoặc mất kết nối (giao diện khách hàng luôn sạch sẽ, không hiện banner lỗi).
 
-tấn cong:py scripts\attack_max.py
+### 2. Bảng Điều khiển Số người, Ngưỡng Quá tải & Backup Local (`https://localhost:7443/ha-admin` hoặc `https://localhost:6443/ha-admin`)
+* **Tài khoản:** `admin` *(hoặc `admin@cloudmart.vn`)* | **Mật khẩu:** `admin123`
+* **Theo dõi số người theo thời gian thực:** Hiển thị số người đang ở Web Chính (`main_users / main_max_users`), số người ở Local Backup, tốc độ `req/s` và danh sách từng phiên cùng thời gian còn lại (TTL).
+* **Chỉnh ngưỡng quá tải trực tiếp (lưu vào `scripts/ssl/admin_config.json`):**
+  * Thay đổi **Số người tối đa Web Chính (`main_max_users`, mặc định `10`)**, **Ngưỡng RPS (`5.0 req/s`)** và **Thời gian giữ phiên (`45s`)** mà không cần tắt server.
+  * Khi lượng người vượt quá `main_max_users`, Load Balancer (`7443`) giữ nguyên khách cũ ở Web Chính và tự động chuyển khách mới sang các cổng/máy Local Backup.
+* **Backup qua cổng hoặc máy Local khác (Windows ↔ macOS):**
+  * **Ép chuyển Backup (`Force Backup`):** Bật để chủ động chuyển toàn bộ khách mới sang Local Backup khi bảo trì Web Chính.
+  * **Thêm Local Backup Node mới:** Nhập tên, giao thức (`https`/`http`), IP/Host và Port (ví dụ cổng local khác hoặc IP máy Windows/macOS khác cùng mạng Wi-Fi như `10.151.171.200:8443`). Load Balancer tự kiểm tra sức khỏe (`HEAD /`) và chia tải sang node đó.
+  * **Reset Phiên (`Reset Phiên (0)`):** Xóa toàn bộ phiên đang đếm về `0` ngay lập tức để diễn tập lại.

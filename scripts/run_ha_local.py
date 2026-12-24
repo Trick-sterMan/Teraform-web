@@ -38,6 +38,14 @@ from pathlib import Path
 from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent))
+from admin_portal import (
+    init_console_utf8,
+    ensure_ssl_files,
+    load_admin_config,
+    save_admin_config,
+    handle_admin_get,
+    handle_admin_post,
+)
 from cloudmart_sync import (
     inject_head_sync,
     inject_before_body_end,
@@ -46,6 +54,8 @@ from cloudmart_sync import (
     route_api_request,
     record_overload_alert,
 )
+
+init_console_utf8()
 
 
 def _push_admin_alert_async(alert_type, title, message, main_cnt=0, main_max=10, supp_cnt=0, rps=0.0):
@@ -76,47 +86,94 @@ KEY_FILE  = SSL_DIR / "server.key"
 
 # ─── Danh sách backend nodes ──────────────────────────────────────────────────
 ALL_NODES = [
-    {'name': 'Node-1 (Main)',      'port': MAIN_PORT,  'icon': '🟢', 'role': 'main'},
-    {'name': 'Node-2 (Support-1)', 'port': NODE2_PORT, 'icon': '🔵', 'role': 'support'},
-    {'name': 'Node-3 (Support-2)', 'port': NODE3_PORT, 'icon': '🟣', 'role': 'support'},
+    {'name': 'Node-1 (Main)',      'host': 'localhost', 'port': MAIN_PORT,  'scheme': 'https', 'icon': '🟢', 'role': 'main',    'enabled': True, 'builtin': True},
+    {'name': 'Node-2 (Support-1)', 'host': 'localhost', 'port': NODE2_PORT, 'scheme': 'https', 'icon': '🔵', 'role': 'support', 'enabled': True, 'builtin': True},
+    {'name': 'Node-3 (Support-2)', 'host': 'localhost', 'port': NODE3_PORT, 'scheme': 'https', 'icon': '🟣', 'role': 'support', 'enabled': True, 'builtin': True},
 ]
 
-# ─── Node Pool (Max 10 Users on Main + Overflow to Support) ──────────────────
+# ─── Node Pool (Dynamic Max Users Config + Overflow to Support/Local Backup) ──
 class NodePool:
     """
-    Quản lý pool các backend nodes:
-    - Web Chính (Node-1): tối đa MAIN_MAX_USERS (10) người dùng hoạt động.
-    - Người thứ 11+ (hoặc khi Node-1 sập): tự động chuyển sang Web Support (Node-2, Node-3).
+    Quản lý pool các backend nodes và cấu hình động từ Admin HA Portal:
+    - Web Chính (Node-1): tối đa main_max_users (mặc định 10) người dùng hoạt động.
+    - Người vượt ngưỡng (hoặc khi bật Force Backup / Node-1 sập): chuyển sang Local Backup.
     """
     def __init__(self, nodes):
-        self._all    = nodes
-        self._active = list(nodes)
+        cfg = load_admin_config()
+        self.main_max_users = cfg['main_max_users']
+        self.overload_rps_threshold = cfg['overload_rps_threshold']
+        self.user_session_ttl = cfg['user_session_ttl']
+        self.force_backup = cfg['force_backup']
+
+        self._all = [dict(n) for n in nodes]
+        for ex in cfg.get('extra_nodes', []):
+            if isinstance(ex, dict) and ex.get('name') and ex.get('port'):
+                if not any(n['name'] == ex['name'] for n in self._all):
+                    self._all.append({
+                        'name': str(ex['name']),
+                        'host': str(ex.get('host', 'localhost')),
+                        'port': int(ex['port']),
+                        'scheme': str(ex.get('scheme', 'https')),
+                        'icon': '🟠',
+                        'role': 'support',
+                        'enabled': bool(ex.get('enabled', True)),
+                        'builtin': False,
+                    })
+
+        self._active = [n for n in self._all if n.get('enabled', True)]
         self._support_idx = 0
-        self._lock   = threading.Lock()
-        self._fail_count    = {n['name']: 0 for n in nodes}
-        self._recover_count = {n['name']: 0 for n in nodes}
-        self._stats  = {
+        self._lock = threading.Lock()
+        self._fail_count = {n['name']: 0 for n in self._all}
+        self._recover_count = {n['name']: 0 for n in self._all}
+        self._stats = {
             n['name']: {
+                'host': n.get('host', 'localhost'),
                 'port': n['port'],
+                'scheme': n.get('scheme', 'https'),
                 'icon': n['icon'],
                 'role': n['role'],
+                'enabled': n.get('enabled', True),
+                'builtin': n.get('builtin', True),
                 'healthy': True,
                 'req_total': 0,
                 'req_ok': 0,
                 'req_fail': 0,
                 'last_latency_ms': None,
             }
-            for n in nodes
+            for n in self._all
         }
-        self._events          = []
-        self._start_time      = time.time()
-        self._req_history     = []
-        self._main_sessions   = {}   # uid -> last_seen
+        self._events = []
+        self._start_time = time.time()
+        self._req_history = []
+        self._main_sessions = {}     # uid -> last_seen
         self._support_sessions = {}  # uid -> {'node': name, 'last_seen': ts}
-        self._was_overloaded  = False
+        self._was_overloaded = False
+
+    def _persist_config_locked(self):
+        extra_nodes = [
+            {
+                'name': n['name'],
+                'host': n.get('host', 'localhost'),
+                'port': n['port'],
+                'scheme': n.get('scheme', 'https'),
+                'enabled': n.get('enabled', True),
+            }
+            for n in self._all if not n.get('builtin', True)
+        ]
+        save_admin_config({
+            'main_max_users': self.main_max_users,
+            'overload_rps_threshold': self.overload_rps_threshold,
+            'user_session_ttl': self.user_session_ttl,
+            'force_backup': self.force_backup,
+            'extra_nodes': extra_nodes,
+        })
+
+    def get_all_nodes(self):
+        with self._lock:
+            return [dict(n) for n in self._all]
 
     def _prune_sessions_locked(self, now):
-        cutoff = now - USER_SESSION_TTL
+        cutoff = now - self.user_session_ttl
         self._main_sessions = {k: v for k, v in self._main_sessions.items() if v > cutoff}
         self._support_sessions = {k: v for k, v in self._support_sessions.items() if v['last_seen'] > cutoff}
 
@@ -133,26 +190,34 @@ class NodePool:
         supp_cnt = len(self._support_sessions)
         main_healthy = self._stats['Node-1 (Main)']['healthy']
 
-        is_overloaded = (main_cnt >= MAIN_MAX_USERS) or (supp_cnt > 0) or (not main_healthy) or (rps >= OVERLOAD_RPS_THRESHOLD)
+        is_overloaded = (
+            self.force_backup
+            or (main_cnt >= self.main_max_users)
+            or (supp_cnt > 0)
+            or (not main_healthy)
+            or (rps >= self.overload_rps_threshold)
+        )
         reason = []
-        if not main_healthy:
+        if self.force_backup:
+            reason.append("Admin đang bật chế độ Ép chuyển Backup")
+        elif not main_healthy:
             reason.append("Web chính đang bảo trì/sự cố")
-        elif main_cnt >= MAIN_MAX_USERS:
-            reason.append(f"Web chính đã đạt giới hạn ({main_cnt}/{MAIN_MAX_USERS} người)")
+        elif main_cnt >= self.main_max_users:
+            reason.append(f"Web chính đã đạt giới hạn ({main_cnt}/{self.main_max_users} người)")
         if supp_cnt > 0:
             reason.append(f"Đã đẩy {supp_cnt} người dư sang Web Support")
-        if rps >= OVERLOAD_RPS_THRESHOLD and main_cnt < MAIN_MAX_USERS:
+        if rps >= self.overload_rps_threshold and main_cnt < self.main_max_users:
             reason.append(f"Lưu lượng cao ({rps} req/s)")
         return is_overloaded, rps, " • ".join(reason), main_cnt, supp_cnt
 
     def _get_node_by_name_locked(self, name):
         for n in self._active:
-            if n['name'] == name:
+            if n['name'] == name and n.get('enabled', True):
                 return n
         return None
 
     def _next_support_node_locked(self):
-        supports = [n for n in self._active if n['role'] == 'support']
+        supports = [n for n in self._active if n['role'] == 'support' and n.get('enabled', True)]
         if not supports:
             return None
         node = supports[self._support_idx % len(supports)]
@@ -177,8 +242,14 @@ class NodePool:
             node = None
             is_overflow = False
 
-            # Nếu chỉ là request tải ảnh/CSS đi kèm hoặc health probe, không chiếm slot mới
-            if uid in self._main_sessions and main_node:
+            if self.force_backup:
+                node = self._next_support_node_locked() or main_node
+                if node and node['role'] == 'support':
+                    is_overflow = True
+                    if not is_asset and not is_probe:
+                        self._main_sessions.pop(uid, None)
+                        self._support_sessions[uid] = {'node': node['name'], 'last_seen': now}
+            elif uid in self._main_sessions and main_node:
                 self._main_sessions[uid] = now
                 node = main_node
             elif uid in self._support_sessions:
@@ -187,13 +258,11 @@ class NodePool:
                 node = self._get_node_by_name_locked(supp_info['node']) or self._next_support_node_locked()
                 is_overflow = True
             else:
-                # Người dùng mới
-                if main_node and len(self._main_sessions) < MAIN_MAX_USERS:
+                if main_node and len(self._main_sessions) < self.main_max_users:
                     if not is_asset and not is_probe:
                         self._main_sessions[uid] = now
                     node = main_node
                 else:
-                    # Web chính đã đủ 10/10 người (hoặc sập) -> đẩy sang Web Support!
                     node = self._next_support_node_locked() or main_node
                     if node and node['role'] == 'support':
                         is_overflow = True
@@ -207,27 +276,27 @@ class NodePool:
                 self._stats[node['name']]['req_total'] += 1
             is_overloaded, rps, reason, main_cnt, supp_cnt = self.get_overload_state_locked()
 
-            if (main_cnt >= MAIN_MAX_USERS and supp_cnt > 0) or rps >= OVERLOAD_RPS_THRESHOLD:
+            if (main_cnt >= self.main_max_users and supp_cnt > 0) or rps >= self.overload_rps_threshold or self.force_backup:
                 if not self._was_overloaded:
                     self._was_overloaded = True
-                    msg = f"🔥 QUÁ TẢI WEB CHÍNH ({main_cnt}/{MAIN_MAX_USERS} người) → Đang đẩy {supp_cnt} người dư sang Web Support!"
+                    msg = f"🔥 QUÁ TẢI WEB CHÍNH ({main_cnt}/{self.main_max_users} người) → Đang đẩy {supp_cnt} người dư sang Web Support!"
                     self._events.append({'time': _ts(), 'type': 'OVERLOAD', 'msg': msg})
                     _push_admin_alert_async(
                         'OVERLOAD',
-                        f'Quá tải Web Chính ({main_cnt}/{MAIN_MAX_USERS} người)',
+                        f'Quá tải Web Chính ({main_cnt}/{self.main_max_users} người)',
                         msg,
-                        main_cnt, MAIN_MAX_USERS, supp_cnt, rps,
+                        main_cnt, self.main_max_users, supp_cnt, rps,
                     )
                     print(_clr(f"\n  [{_ts()}] {msg}\n", 'red', 'bold'))
-            elif self._was_overloaded and main_cnt < MAIN_MAX_USERS and supp_cnt == 0 and rps < OVERLOAD_RPS_THRESHOLD * 0.6:
+            elif self._was_overloaded and main_cnt < self.main_max_users and supp_cnt == 0 and rps < self.overload_rps_threshold * 0.6:
                 self._was_overloaded = False
-                msg = f"✨ Web chính đã giảm tải ({main_cnt}/{MAIN_MAX_USERS} người)"
+                msg = f"✨ Web chính đã giảm tải ({main_cnt}/{self.main_max_users} người)"
                 self._events.append({'time': _ts(), 'type': 'RECOVER', 'msg': msg})
                 _push_admin_alert_async(
                     'RECOVER',
-                    f'Web Chính ổn định lại ({main_cnt}/{MAIN_MAX_USERS} người)',
+                    f'Web Chính ổn định lại ({main_cnt}/{self.main_max_users} người)',
                     msg,
-                    main_cnt, MAIN_MAX_USERS, supp_cnt, rps,
+                    main_cnt, self.main_max_users, supp_cnt, rps,
                 )
                 print(_clr(f"\n  [{_ts()}] {msg}\n", 'green'))
 
@@ -251,17 +320,20 @@ class NodePool:
     def health_update(self, name, is_healthy):
         """Cập nhật trạng thái health, xử lý failover/recovery."""
         with self._lock:
+            if name not in self._stats:
+                return
             st = self._stats[name]
+            target_node = next((n for n in self._all if n['name'] == name), None)
+            if not target_node or not target_node.get('enabled', True):
+                return
             if is_healthy:
                 self._fail_count[name] = 0
                 self._recover_count[name] += 1
-                # Thêm lại vào pool nếu đủ lần recover
                 if (not st['healthy'] and
                         self._recover_count[name] >= RECOVER_THRESHOLD):
                     st['healthy'] = True
-                    self._active.append(
-                        next(n for n in self._all if n['name'] == name)
-                    )
+                    if not any(a['name'] == name for a in self._active):
+                        self._active.append(target_node)
                     self._events.append({
                         'time': _ts(), 'type': 'RECOVER',
                         'msg': f"✅ {name} phục hồi → đã thêm lại vào pool"
@@ -278,7 +350,6 @@ class NodePool:
             else:
                 self._recover_count[name] = 0
                 self._fail_count[name] += 1
-                # Loại khỏi pool nếu fail đủ lần
                 if (st['healthy'] and
                         self._fail_count[name] >= FAIL_THRESHOLD):
                     st['healthy'] = False
@@ -298,6 +369,132 @@ class NodePool:
                         f"({len(self._active)}/{len(self._all)} nodes còn hoạt động)\n",
                         'red', 'bold'))
 
+    def update_config(self, main_max_users=None, overload_rps_threshold=None, user_session_ttl=None, force_backup=None):
+        """Cập nhật ngưỡng quá tải & chế độ backup từ Admin HA Portal."""
+        with self._lock:
+            if main_max_users is not None:
+                val = int(main_max_users)
+                if val < 1 or val > 10000:
+                    return False, "Số người tối đa phải từ 1 đến 10000"
+                self.main_max_users = val
+            if overload_rps_threshold is not None:
+                rps_val = float(overload_rps_threshold)
+                if rps_val < 0.5 or rps_val > 1000:
+                    return False, "Ngưỡng RPS phải từ 0.5 đến 1000"
+                self.overload_rps_threshold = rps_val
+            if user_session_ttl is not None:
+                ttl_val = float(user_session_ttl)
+                if ttl_val < 5 or ttl_val > 3600:
+                    return False, "Thời gian giữ phiên (TTL) phải từ 5 đến 3600 giây"
+                self.user_session_ttl = ttl_val
+            if force_backup is not None:
+                self.force_backup = bool(force_backup)
+
+            self._events.append({
+                'time': _ts(),
+                'type': 'ADMIN',
+                'msg': f"⚙️ Admin cập nhật: Max={self.main_max_users} | RPS={self.overload_rps_threshold} | ForceBackup={self.force_backup}"
+            })
+            self._persist_config_locked()
+            return True, "OK"
+
+    def add_custom_node(self, name, host, port, scheme="https"):
+        """Thêm 1 Local/LAN Backup node khác từ Admin HA Portal."""
+        name = str(name).strip()
+        host = str(host).strip() or "localhost"
+        scheme = str(scheme).strip().lower()
+        try:
+            port = int(port)
+        except Exception:
+            return False, "Port không hợp lệ"
+        if not name:
+            return False, "Vui lòng nhập tên Node Backup"
+        if scheme not in ("http", "https"):
+            return False, "Giao thức chỉ hỗ trợ http hoặc https"
+        if port < 1 or port > 65535:
+            return False, "Port phải từ 1 đến 65535"
+
+        with self._lock:
+            if any(n['name'].lower() == name.lower() for n in self._all):
+                return False, f"Đã tồn tại node tên '{name}'"
+            node = {
+                'name': name,
+                'host': host,
+                'port': port,
+                'scheme': scheme,
+                'icon': '🟠',
+                'role': 'support',
+                'enabled': True,
+                'builtin': False,
+            }
+            self._all.append(node)
+            self._active.append(node)
+            self._fail_count[name] = 0
+            self._recover_count[name] = 0
+            self._stats[name] = {
+                'host': host,
+                'port': port,
+                'scheme': scheme,
+                'icon': '🟠',
+                'role': 'support',
+                'enabled': True,
+                'builtin': False,
+                'healthy': True,
+                'req_total': 0,
+                'req_ok': 0,
+                'req_fail': 0,
+                'last_latency_ms': None,
+            }
+            self._events.append({
+                'time': _ts(),
+                'type': 'ADMIN',
+                'msg': f"➕ Admin thêm Local Backup: {name} ({scheme}://{host}:{port})"
+            })
+            self._persist_config_locked()
+            return True, "OK"
+
+    def toggle_node(self, name):
+        """Bật/tắt một Support Backup node."""
+        with self._lock:
+            target = next((n for n in self._all if n['name'] == name), None)
+            if not target:
+                return False, "Không tìm thấy node"
+            if target['role'] == 'main':
+                return False, "Không thể tắt node chính tại đây (dùng Force Backup)"
+            new_state = not target.get('enabled', True)
+            target['enabled'] = new_state
+            self._stats[name]['enabled'] = new_state
+            if new_state:
+                if self._stats[name]['healthy'] and not any(a['name'] == name for a in self._active):
+                    self._active.append(target)
+            else:
+                self._active = [a for a in self._active if a['name'] != name]
+            self._persist_config_locked()
+            return True, "OK"
+
+    def remove_custom_node(self, name):
+        """Xóa node backup tùy chỉnh do Admin thêm."""
+        with self._lock:
+            target = next((n for n in self._all if n['name'] == name), None)
+            if not target or target.get('builtin', True):
+                return False, "Không thể xóa node mặc định"
+            self._all = [n for n in self._all if n['name'] != name]
+            self._active = [n for n in self._active if n['name'] != name]
+            self._stats.pop(name, None)
+            self._fail_count.pop(name, None)
+            self._recover_count.pop(name, None)
+            self._persist_config_locked()
+            return True, "OK"
+
+    def reset_sessions(self):
+        """Xóa toàn bộ phiên hiện tại để reset bộ đếm về 0."""
+        with self._lock:
+            self._main_sessions.clear()
+            self._support_sessions.clear()
+            self._req_history.clear()
+            self._was_overloaded = False
+            self._events.append({'time': _ts(), 'type': 'ADMIN', 'msg': "🧹 Admin đã reset toàn bộ phiên về 0"})
+
     def get_stats(self):
         """Trả về JSON stats cho endpoint /lb-stats."""
         with self._lock:
@@ -309,19 +506,70 @@ class NodePool:
                 'active_nodes':       [n['name'] for n in self._active],
                 'inactive_nodes':     [n['name'] for n in self._all
                                        if n['name'] not in [a['name'] for a in self._active]],
-                'algorithm':          f'Max-{MAIN_MAX_USERS}-Main + Overflow-Support',
-                'main_max_users':     MAIN_MAX_USERS,
+                'algorithm':          f'Max-{self.main_max_users}-Main + Overflow-Support',
+                'main_max_users':     self.main_max_users,
                 'main_users':         main_cnt,
                 'support_users':      supp_cnt,
                 'total_users':        main_cnt + supp_cnt,
                 'total_requests':     total_reqs,
                 'req_per_sec':        rps,
-                'overload_threshold': OVERLOAD_RPS_THRESHOLD,
+                'overload_threshold': self.overload_rps_threshold,
+                'user_session_ttl':   self.user_session_ttl,
+                'force_backup':       self.force_backup,
                 'is_overloaded':      is_overloaded,
                 'overload_reason':    overload_reason,
                 'uptime_sec':         uptime,
                 'nodes':              dict(self._stats),
                 'events':             self._events[-20:],
+            }
+
+    def get_admin_snapshot(self):
+        """Trả về dữ liệu chi tiết cho trang Admin HA Dashboard."""
+        with self._lock:
+            now = time.time()
+            is_overloaded, rps, overload_reason, main_cnt, supp_cnt = self.get_overload_state_locked()
+            sessions = []
+            for uid, ts_seen in self._main_sessions.items():
+                sessions.append({
+                    'uid': uid,
+                    'node': 'Node-1 (Main)',
+                    'ttl_left': max(0, round(self.user_session_ttl - (now - ts_seen))),
+                })
+            for uid, info in self._support_sessions.items():
+                sessions.append({
+                    'uid': uid,
+                    'node': info['node'],
+                    'ttl_left': max(0, round(self.user_session_ttl - (now - info['last_seen']))),
+                })
+            node_list = []
+            for n in self._all:
+                st = self._stats[n['name']]
+                node_list.append({
+                    'name': n['name'],
+                    'host': n.get('host', 'localhost'),
+                    'port': n['port'],
+                    'scheme': n.get('scheme', 'https'),
+                    'icon': n['icon'],
+                    'role': n['role'],
+                    'enabled': n.get('enabled', True),
+                    'builtin': n.get('builtin', True),
+                    'healthy': st['healthy'],
+                    'req_total': st['req_total'],
+                    'last_latency_ms': st['last_latency_ms'],
+                })
+            return {
+                'main_max_users': self.main_max_users,
+                'overload_rps_threshold': self.overload_rps_threshold,
+                'user_session_ttl': self.user_session_ttl,
+                'force_backup': self.force_backup,
+                'main_users': main_cnt,
+                'support_users': supp_cnt,
+                'total_users': main_cnt + supp_cnt,
+                'req_per_sec': rps,
+                'is_overloaded': is_overloaded,
+                'overload_reason': overload_reason,
+                'node_list': node_list,
+                'sessions': sessions[:100],
             }
 
 # ─── Khởi tạo pool ────────────────────────────────────────────────────────────
@@ -338,15 +586,7 @@ def _ts(): return datetime.now().strftime('%H:%M:%S')
 
 # ─── SSL ──────────────────────────────────────────────────────────────────────
 def ensure_ssl():
-    SSL_DIR.mkdir(parents=True, exist_ok=True)
-    if not CERT_FILE.exists() or not KEY_FILE.exists():
-        print(_clr("🔐 Tạo SSL certificate...", 'yellow'))
-        subprocess.run([
-            "openssl", "req", "-x509", "-newkey", "rsa:2048",
-            "-keyout", str(KEY_FILE), "-out", str(CERT_FILE),
-            "-days", "365", "-nodes",
-            "-subj", "/C=VN/ST=HCM/L=HoChiMinh/O=CloudMart/CN=localhost"
-        ], capture_output=True)
+    ensure_ssl_files(CERT_FILE, KEY_FILE, BASE_DIR)
 
 def server_ssl_ctx():
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -465,6 +705,8 @@ def make_node_handler(node_name, node_port):
 class LBHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
+        if handle_admin_get(self, pool):
+            return
         # Endpoint stats & shared APIs (Auth, Orders, State)
         if self.path.split('?')[0].rstrip('/') == '/lb-stats':
             self._send_stats()
@@ -474,6 +716,8 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
         self._proxy()
 
     def do_POST(self):
+        if handle_admin_post(self, pool):
+            return
         if route_api_request(self, self.path, 'POST'):
             return
         self.send_error(404)
@@ -506,7 +750,7 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
             node_name=node['name'],
             node_port=node['port'],
             main_cnt=main_cnt,
-            main_max=MAIN_MAX_USERS,
+            main_max=pool.main_max_users,
             supp_cnt=supp_cnt,
             node2_port=NODE2_PORT,
             node3_port=NODE3_PORT,
@@ -578,7 +822,12 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
             self._send_overload_503()
             return
 
-        url = f"https://localhost:{node['port']}{self.path}"
+        scheme = node.get('scheme', 'https')
+        host = node.get('host', 'localhost')
+        url = f"{scheme}://{host}:{node['port']}{self.path}"
+        open_kwargs = {'timeout': 5}
+        if scheme == 'https':
+            open_kwargs['context'] = get_client_ctx()
         t0 = time.time()
         try:
             req = urllib.request.Request(url, method=self.command)
@@ -588,7 +837,7 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
                 if v:
                     req.add_header(h, v)
 
-            with urllib.request.urlopen(req, context=get_client_ctx(), timeout=5) as resp:
+            with urllib.request.urlopen(req, **open_kwargs) as resp:
                 body = resp.read() if self.command != 'HEAD' else b''
                 latency_ms = int((time.time() - t0) * 1000)
                 pool.report_ok(node['name'], latency_ms)
@@ -603,8 +852,8 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
                     if k.lower() not in skip:
                         self.send_header(k, v)
 
-                if is_new_uid and not is_asset:
-                    self.send_header('Set-Cookie', f'cm_uid={uid}; Path=/; Max-Age={int(USER_SESSION_TTL)}')
+                if is_new_uid and not is_asset and not is_probe:
+                    self.send_header('Set-Cookie', f'cm_uid={uid}; Path=/; Max-Age={int(pool.user_session_ttl)}')
 
                 # LB headers — quan trọng để client biết đang nói chuyện với node nào
                 self.send_header('X-LB-Node',          node['name'])
@@ -613,7 +862,7 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
                 self.send_header('X-Latency-Ms',       str(latency_ms))
                 self.send_header('X-LB-Overload',      'true' if is_overloaded else 'false')
                 self.send_header('X-LB-Overflow',      'true' if is_overflow else 'false')
-                self.send_header('X-LB-Main-Users',    f'{main_cnt}/{MAIN_MAX_USERS}')
+                self.send_header('X-LB-Main-Users',    f'{main_cnt}/{pool.main_max_users}')
                 self.send_header('X-LB-Support-Users', str(supp_cnt))
                 self.send_header('X-LB-RPS',           str(rps))
                 if body:
@@ -627,10 +876,15 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
             # Thử lại node tiếp theo ngay lập tức (tránh request bị lỗi)
             fallback = pool.next_node()
             if fallback and fallback['name'] != node['name']:
-                url2 = f"https://localhost:{fallback['port']}{self.path}"
+                fb_scheme = fallback.get('scheme', 'https')
+                fb_host = fallback.get('host', 'localhost')
+                url2 = f"{fb_scheme}://{fb_host}:{fallback['port']}{self.path}"
+                fb_kwargs = {'timeout': 5}
+                if fb_scheme == 'https':
+                    fb_kwargs['context'] = get_client_ctx()
                 try:
                     req2 = urllib.request.Request(url2, method=self.command)
-                    with urllib.request.urlopen(req2, context=get_client_ctx(), timeout=5) as resp2:
+                    with urllib.request.urlopen(req2, **fb_kwargs) as resp2:
                         body2 = resp2.read() if self.command != 'HEAD' else b''
                         ctype2 = resp2.headers.get('Content-Type', '')
                         if body2 and 'text/html' in ctype2.lower():
@@ -661,12 +915,19 @@ class LBHandler(http.server.BaseHTTPRequestHandler):
 def health_checker_loop():
     ctx = client_ssl_ctx()
     while True:
-        for node in ALL_NODES:
+        for node in pool.get_all_nodes():
+            if not node.get('enabled', True):
+                continue
+            scheme = node.get('scheme', 'https')
+            host = node.get('host', 'localhost')
+            kwargs = {'timeout': 3}
+            if scheme == 'https':
+                kwargs['context'] = ctx
             try:
                 req = urllib.request.Request(
-                    f"https://localhost:{node['port']}/", method='HEAD'
+                    f"{scheme}://{host}:{node['port']}/", method='HEAD'
                 )
-                urllib.request.urlopen(req, context=ctx, timeout=3)
+                urllib.request.urlopen(req, **kwargs)
                 is_healthy = True
             except Exception:
                 is_healthy = False
@@ -710,7 +971,7 @@ def stats_printer_loop():
         print(f"    {'─'*65}")
         print(f"    Total: {total} reqs | "
               f"{st['req_per_sec']} req/s | "
-              f"{len(st['active_nodes'])}/{len(ALL_NODES)} nodes active\n")
+              f"{len(st['active_nodes'])}/{len(st['nodes'])} nodes active\n")
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
 def main():
@@ -736,6 +997,9 @@ def main():
      • Load Balancer tự loại node chết sau {FAIL_THRESHOLD * CHECK_INTERVAL:.0f}s
      • Traffic tự động chia đều sang các node còn lại
      • Node phục hồi → tự thêm lại vào pool sau {RECOVER_THRESHOLD * CHECK_INTERVAL:.0f}s
+
+  {_clr('Admin HA Control (Chỉnh ngưỡng & Backup Local):', 'bold')}
+     {_clr(f'🛡️  https://localhost:{LB_PORT}/ha-admin', 'yellow', 'bold')}  (Tài khoản: admin / admin123)
 
   {_clr('Stats endpoint:', 'dim')}
      curl -k https://localhost:{LB_PORT}/lb-stats
