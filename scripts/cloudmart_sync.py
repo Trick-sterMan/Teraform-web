@@ -98,6 +98,7 @@ def _default_store():
         ],
         "sessions": {},
         "inventory": _load_inventory_seed(),
+        "inventoryUpdatedAt": int(time.time() * 1000),
         "overload_alerts": [],
         "orders": [
             {
@@ -134,6 +135,7 @@ def _normalize_store_locked(data):
     data.setdefault("sessions", {})
     data.setdefault("orders", [])
     data.setdefault("inventory", {})
+    data.setdefault("inventoryUpdatedAt", int(time.time() * 1000))
     data.setdefault("overload_alerts", [])
 
     has_admin = False
@@ -512,8 +514,9 @@ def handle_orders_request(handler, raw_path, method):
             # Replace if same code exists, else append
             store["orders"] = [o for o in store["orders"] if o.get("code") != code]
             store["orders"].append(order_record)
+            store["inventoryUpdatedAt"] = int(time.time() * 1000)
             _write_store_locked(store)
-        _send_json(handler, 200, {"ok": True, "order": order_record})
+        _send_json(handler, 200, {"ok": True, "order": order_record, "inventoryUpdatedAt": store["inventoryUpdatedAt"]})
         return
 
     _send_json(handler, 405, {"ok": False, "error": "Method not allowed"})
@@ -533,14 +536,15 @@ def _fetch_lb_stats_safe():
 
 
 def handle_inventory_public(handler, method):
-    """Handle GET /api/inventory for live storefront stock display."""
+    """Handle GET /api/inventory for continuous live storefront stock sync."""
     if method != "GET":
         _send_json(handler, 405, {"ok": False, "error": "Method not allowed"})
         return
     with _STORE_LOCK:
         store = _read_store_locked()
         inv = store.get("inventory", {})
-    _send_json(handler, 200, {"ok": True, "items": inv})
+        inv_ts = int(store.get("inventoryUpdatedAt") or 0)
+    _send_json(handler, 200, {"ok": True, "updatedAt": inv_ts, "items": inv})
 
 
 def handle_admin_request(handler, path_only, raw_path, method):
@@ -570,6 +574,7 @@ def handle_admin_request(handler, path_only, raw_path, method):
             "lbStats": lb_stats,
             "alerts": alerts,
             "unreadAlerts": unread,
+            "inventoryUpdatedAt": int(store.get("inventoryUpdatedAt") or 0),
             "kpi": {
                 "totalSkus": len(inv_list),
                 "totalStockUnits": total_units,
@@ -598,8 +603,9 @@ def handle_admin_request(handler, path_only, raw_path, method):
                         item["stock"] = target_min
                         item["updatedAt"] = now_str
                         updated_cnt += 1
+                store["inventoryUpdatedAt"] = int(time.time() * 1000)
                 _write_store_locked(store)
-                _send_json(handler, 200, {"ok": True, "updated": updated_cnt})
+                _send_json(handler, 200, {"ok": True, "updated": updated_cnt, "inventoryUpdatedAt": store["inventoryUpdatedAt"]})
                 return
 
             name = str(body.get("name") or "").strip()
@@ -614,8 +620,9 @@ def handle_admin_request(handler, path_only, raw_path, method):
             if "price" in body and body.get("price") is not None:
                 inv[name]["price"] = max(0, int(body.get("price") or 0))
             inv[name]["updatedAt"] = now_str
+            store["inventoryUpdatedAt"] = int(time.time() * 1000)
             _write_store_locked(store)
-            _send_json(handler, 200, {"ok": True, "item": inv[name]})
+            _send_json(handler, 200, {"ok": True, "item": inv[name], "inventoryUpdatedAt": store["inventoryUpdatedAt"]})
         return
 
     if path_only == "/api/admin/orders/status" and method == "POST":
@@ -652,8 +659,9 @@ def handle_admin_request(handler, path_only, raw_path, method):
                         inv[iname]["sold"] = int(inv[iname].get("sold") or 0) + qty
                         inv[iname]["updatedAt"] = now_str
             target["status"] = new_status
+            store["inventoryUpdatedAt"] = int(time.time() * 1000)
             _write_store_locked(store)
-        _send_json(handler, 200, {"ok": True, "order": target})
+        _send_json(handler, 200, {"ok": True, "order": target, "inventoryUpdatedAt": store["inventoryUpdatedAt"]})
         return
 
     if path_only == "/api/admin/alerts/read" and method == "POST":
@@ -905,454 +913,8 @@ def get_head_sync_script():
 
 
 def get_auth_modal_widget():
-    """Return global Account (Đăng nhập / Đăng ký / Lịch sử đơn hàng) UI injected across all pages."""
-    return """
-<!-- CloudMart Account & Order History System -->
-<style>
-  #cm-auth-nav-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: #f8fafc; color: #0f172a; border: 1.5px solid #cbd5e1;
-    padding: 0.45rem 0.9rem; border-radius: 9999px; font-weight: 700; font-size: 0.85rem;
-    cursor: pointer; transition: 0.2s; font-family: inherit; white-space: nowrap;
-  }
-  #cm-auth-nav-btn:hover { border-color: #10b981; color: #059669; background: #ecfdf5; }
-  #cm-auth-nav-btn.logged-in {
-    background: linear-gradient(135deg, #ecfdf5, #d1fae5); border-color: #34d399; color: #065f46;
-  }
-  #cm-auth-nav-btn.is-admin {
-    background: linear-gradient(135deg, #eef2ff, #e0e7ff); border-color: #818cf8; color: #3730a3;
-  }
-  #cm-admin-nav-btn {
-    display: none; align-items: center; gap: 6px; text-decoration: none !important;
-    background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc !important;
-    border: 1.5px solid #475569; padding: 0.45rem 0.9rem; border-radius: 9999px;
-    font-weight: 800; font-size: 0.82rem; cursor: pointer; transition: 0.2s; white-space: nowrap;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
-  }
-  #cm-admin-nav-btn:hover { transform: translateY(-1px); border-color: #f97316; }
-  #cm-admin-nav-btn.visible { display: inline-flex; }
-  #cm-admin-unread-badge {
-    display: none; background: #ef4444; color: #fff; font-size: 0.72rem; font-weight: 800;
-    padding: 1px 6px; border-radius: 9999px; animation: cmPulseBadge 1.5s infinite;
-  }
-  #cm-admin-unread-badge.has-alerts { display: inline-block; }
-  @keyframes cmPulseBadge {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.1); }
-  }
-  .cm-admin-fill {
-    width: 100%; margin-top: 0.5rem; background: #f5f3ff; color: #5b21b6; border: 1px dashed #a78bfa;
-    padding: 0.55rem; border-radius: 10px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
-  }
-  .cm-admin-panel {
-    background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc;
-    border-radius: 14px; padding: 1rem; margin-bottom: 1rem; border: 1px solid rgba(249, 115, 22, 0.45);
-  }
-  .cm-alert-row {
-    background: rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 0.55rem 0.75rem;
-    margin-top: 0.5rem; font-size: 0.78rem; border-left: 3px solid #f97316;
-  }
-  .cm-alert-row.recover { border-left-color: #22c55e; }
-  #cmAuthModal {
-    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(6px);
-    z-index: 1000000; display: none; align-items: center; justify-content: center; padding: 1rem;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  }
-  #cmAuthModal.active { display: flex; }
-  .cm-auth-card {
-    background: #ffffff; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto;
-    border-radius: 20px; padding: 1.75rem; box-shadow: 0 25px 50px rgba(0,0,0,0.3); position: relative;
-  }
-  .cm-auth-close {
-    position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 50%;
-    border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; cursor: pointer; font-weight: 700;
-  }
-  .cm-auth-tabs {
-    display: flex; gap: 0.5rem; margin-bottom: 1.25rem; border-bottom: 2px solid #f1f5f9; padding-bottom: 0.65rem;
-  }
-  .cm-auth-tab {
-    flex: 1; padding: 0.55rem; border-radius: 10px; border: none; background: #f1f5f9;
-    color: #475569; font-weight: 700; font-size: 0.85rem; cursor: pointer;
-  }
-  .cm-auth-tab.active { background: #10b981; color: #ffffff; }
-  .cm-auth-field { margin-bottom: 0.85rem; }
-  .cm-auth-field label { display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.3rem; }
-  .cm-auth-field input {
-    width: 100%; padding: 0.65rem 0.85rem; border: 1.5px solid #e2e8f0; border-radius: 10px;
-    font-size: 0.88rem; outline: none; box-sizing: border-box;
-  }
-  .cm-auth-field input:focus { border-color: #10b981; }
-  .cm-auth-submit {
-    width: 100%; background: linear-gradient(135deg, #10b981, #059669); color: #fff;
-    border: none; padding: 0.78rem; border-radius: 12px; font-weight: 800; font-size: 0.92rem; cursor: pointer;
-  }
-  .cm-demo-fill {
-    width: 100%; margin-top: 0.6rem; background: #eff6ff; color: #1d4ed8; border: 1px dashed #93c5fd;
-    padding: 0.55rem; border-radius: 10px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
-  }
-  .cm-auth-err {
-    background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 0.55rem 0.75rem;
-    border-radius: 8px; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.75rem; display: none;
-  }
-  .cm-order-item {
-    border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 0.85rem; margin-bottom: 0.75rem; background: #f8fafc;
-  }
-</style>
-<div id="cmAuthModal" onclick="if(event.target===this) window.closeCmAuthModal()">
-  <div class="cm-auth-card">
-    <button type="button" class="cm-auth-close" onclick="window.closeCmAuthModal()">✕</button>
-    <h3 style="margin:0 0 0.25rem;font-size:1.25rem;font-weight:800;color:#0f172a;">👤 Tài Khoản CloudMart</h3>
-    <p style="margin:0 0 1rem;font-size:0.82rem;color:#64748b;">Đăng nhập để tự động điền thông tin đặt hàng, theo dõi đơn hàng & đồng bộ xuyên suốt khi quá tải sang cổng hỗ trợ.</p>
-
-    <div id="cmAuthGuestView">
-      <div class="cm-auth-tabs">
-        <button type="button" class="cm-auth-tab active" id="cmTabLoginBtn" onclick="window.switchCmAuthTab('login')">Đăng nhập</button>
-        <button type="button" class="cm-auth-tab" id="cmTabRegBtn" onclick="window.switchCmAuthTab('register')">Đăng ký mới</button>
-      </div>
-      <div class="cm-auth-err" id="cmAuthErr"></div>
-
-      <div id="cmLoginPane">
-        <div class="cm-auth-field">
-          <label>Email hoặc Số điện thoại</label>
-          <input type="text" id="cmLoginIdent" placeholder="demo@cloudmart.vn hoặc 0901234567">
-        </div>
-        <div class="cm-auth-field">
-          <label>Mật khẩu</label>
-          <input type="password" id="cmLoginPass" placeholder="Nhập mật khẩu...">
-        </div>
-        <button type="button" class="cm-auth-submit" onclick="window.submitCmLogin()">🔐 Đăng nhập ngay</button>
-        <button type="button" class="cm-demo-fill" onclick="window.fillCmDemoAccount()">⚡ Dùng tài khoản Khách hàng Demo (demo@cloudmart.vn / 123456)</button>
-        <button type="button" class="cm-admin-fill" onclick="window.fillCmAdminAccount()">🛡️ Dùng tài khoản Admin (admin@cloudmart.vn / admin123)</button>
-      </div>
-
-      <div id="cmRegPane" style="display:none;">
-        <div class="cm-auth-field">
-          <label>Họ và tên *</label>
-          <input type="text" id="cmRegName" placeholder="Nguyễn Văn A">
-        </div>
-        <div class="cm-auth-field">
-          <label>Số điện thoại *</label>
-          <input type="tel" id="cmRegPhone" placeholder="09xxxxxxxx">
-        </div>
-        <div class="cm-auth-field">
-          <label>Email *</label>
-          <input type="email" id="cmRegEmail" placeholder="email@example.com">
-        </div>
-        <div class="cm-auth-field">
-          <label>Địa chỉ nhận hàng mặc định</label>
-          <input type="text" id="cmRegAddr" placeholder="Số nhà, đường, quận/huyện, tỉnh/TP">
-        </div>
-        <div class="cm-auth-field">
-          <label>Mật khẩu (tối thiểu 4 ký tự) *</label>
-          <input type="password" id="cmRegPass" placeholder="••••••">
-        </div>
-        <button type="button" class="cm-auth-submit" onclick="window.submitCmRegister()">✨ Tạo tài khoản & Đăng nhập</button>
-      </div>
-    </div>
-
-    <div id="cmAuthUserView" style="display:none;">
-      <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:1rem;margin-bottom:1rem;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div>
-            <div style="font-weight:800;color:#065f46;font-size:1rem;" id="cmUserFullName">—</div>
-            <div style="font-size:0.8rem;color:#047857;" id="cmUserMeta">—</div>
-          </div>
-          <button type="button" onclick="window.logoutCmAuth()" style="background:#fff;border:1px solid #fca5a5;color:#dc2626;padding:0.4rem 0.75rem;border-radius:8px;font-weight:700;font-size:0.78rem;cursor:pointer;">Đăng xuất</button>
-        </div>
-      </div>
-
-      <div id="cmAdminBox" class="cm-admin-panel" style="display:none;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:0.5rem;">
-          <div style="font-weight:800;font-size:0.92rem;color:#fb923c;">🛡️ Trung Tâm Quản Trị Admin</div>
-          <span id="cmAdminModalUnread" style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:800;">0 cảnh báo mới</span>
-        </div>
-        <div id="cmAdminLiveSummary" style="font-size:0.78rem;color:#cbd5e1;margin-bottom:0.65rem;">Đang tải trạng thái hệ thống &amp; tồn kho...</div>
-        <div id="cmAdminAlertsPreview" style="max-height:150px;overflow-y:auto;margin-bottom:0.75rem;"></div>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <a href="https://localhost:6443/" onclick="if(window.__cmBuildSyncUrl) this.href=window.__cmBuildSyncUrl('https://localhost:6443', '/');" style="flex:1;text-align:center;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;text-decoration:none;padding:0.6rem 0.8rem;border-radius:10px;font-weight:800;font-size:0.82rem;">📦 Mở Admin Riêng (:6443)</a>
-          <button type="button" onclick="window.markAdminAlertsRead()" style="background:rgba(255,255,255,0.12);color:#e2e8f0;border:1px solid rgba(255,255,255,0.2);padding:0.6rem 0.75rem;border-radius:10px;font-weight:700;font-size:0.78rem;cursor:pointer;">✓ Đã đọc</button>
-        </div>
-      </div>
-
-      <h4 style="margin:0 0 0.65rem;font-size:0.95rem;font-weight:800;color:#0f172a;">📦 Lịch Sử Đơn Hàng Của Bạn</h4>
-      <div id="cmUserOrdersList" style="font-size:0.84rem;color:#475569;">Đang tải đơn hàng...</div>
-    </div>
-  </div>
-</div>
-<script>
-(function() {
-  function mountNavAuthBtn() {
-    var nav = document.querySelector('header .nav-menu') || document.querySelector('header .nav-container');
-    if (!nav) return;
-    if (!document.getElementById('cm-admin-nav-btn')) {
-      var admLink = document.createElement('a');
-      admLink.id = 'cm-admin-nav-btn';
-      admLink.href = 'https://localhost:6443/';
-      admLink.onclick = function() {
-        if (window.__cmBuildSyncUrl) this.href = window.__cmBuildSyncUrl('https://localhost:6443', '/');
-      };
-      admLink.innerHTML = '<span>🛡️ Admin (:6443)</span><span id="cm-admin-unread-badge">0</span>';
-      nav.appendChild(admLink);
-    }
-    if (!document.getElementById('cm-auth-nav-btn')) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'cm-auth-nav-btn';
-      btn.onclick = window.openCmAuthModal;
-      btn.innerHTML = '<span>👤</span><span id="cm-auth-nav-label">Đăng nhập</span>';
-      nav.appendChild(btn);
-    }
-    window.__cmRefreshAuthUI();
-  }
-
-  window.getCmAuth = function() {
-    try {
-      var raw = localStorage.getItem('cloudmart_auth');
-      if (raw) return JSON.parse(raw);
-    } catch (e) {}
-    return null;
-  };
-
-  window.__cmIsAdmin = function() {
-    var auth = window.getCmAuth();
-    return Boolean(auth && auth.user && auth.user.role === 'admin');
-  };
-
-  window.__cmRefreshAuthUI = function() {
-    var auth = window.getCmAuth();
-    var isAdmin = window.__cmIsAdmin();
-    var btn = document.getElementById('cm-auth-nav-btn');
-    var lbl = document.getElementById('cm-auth-nav-label');
-    var admBtn = document.getElementById('cm-admin-nav-btn');
-    if (btn && lbl) {
-      if (auth && auth.user) {
-        btn.classList.add('logged-in');
-        btn.classList.toggle('is-admin', isAdmin);
-        lbl.textContent = isAdmin ? ('🛡️ ' + auth.user.name) : auth.user.name;
-      } else {
-        btn.classList.remove('logged-in', 'is-admin');
-        lbl.textContent = 'Đăng nhập';
-      }
-    }
-    if (admBtn) {
-      admBtn.classList.toggle('visible', isAdmin);
-    }
-    if (!isAdmin) {
-      var lbBanner = document.getElementById('cm-lb-banner');
-      var lbPill = document.getElementById('cm-lb-pill');
-      if (lbBanner) lbBanner.style.display = 'none';
-      if (lbPill) lbPill.style.display = 'none';
-    } else {
-      refreshAdminBadge();
-    }
-    // Auto-fill checkout fields if empty
-    if (auth && auth.user && !isAdmin) {
-      var n = document.getElementById('custName');
-      var p = document.getElementById('custPhone');
-      var a = document.getElementById('custAddress');
-      if (n && !n.value.trim()) n.value = auth.user.name || '';
-      if (p && !p.value.trim()) p.value = auth.user.phone || '';
-      if (a && !a.value.trim()) a.value = auth.user.address || '';
-    }
-  };
-
-  async function refreshAdminBadge() {
-    var auth = window.getCmAuth();
-    if (!auth || !auth.user || auth.user.role !== 'admin') return;
-    try {
-      var headers = auth.token ? { 'Authorization': 'Bearer ' + auth.token } : {};
-      var res = await fetch('/api/admin/overview', { headers: headers, cache: 'no-store' });
-      if (!res.ok) return;
-      var data = await res.json();
-      var unread = data.unreadAlerts || 0;
-      var badge = document.getElementById('cm-admin-unread-badge');
-      if (badge) {
-        badge.textContent = unread;
-        badge.classList.toggle('has-alerts', unread > 0);
-      }
-      var mUnread = document.getElementById('cmAdminModalUnread');
-      if (mUnread) mUnread.textContent = unread + ' cảnh báo mới';
-      var sumEl = document.getElementById('cmAdminLiveSummary');
-      if (sumEl && data.kpi) {
-        var lb = data.lbStats || {};
-        sumEl.innerHTML = 'Web chính: <b>' + (lb.main_users || 0) + '/' + (lb.main_max_users || 10) + '</b> người • Support: <b>' + (lb.support_users || 0) + '</b> • Kho: <b>' + data.kpi.totalStockUnits + '</b> máy (' + data.kpi.lowStockCount + ' sắp hết)';
-      }
-      var prevEl = document.getElementById('cmAdminAlertsPreview');
-      if (prevEl) {
-        var alerts = (data.alerts || []).slice(0, 5);
-        if (alerts.length === 0) {
-          prevEl.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;">Hệ thống ổn định, chưa có cảnh báo quá tải.</div>';
-        } else {
-          prevEl.innerHTML = alerts.map(function(a) {
-            return '<div class="cm-alert-row ' + (a.type === 'RECOVER' ? 'recover' : '') + '">' +
-              '<div style="display:flex;justify-content:space-between;font-weight:700;"><span>' + (a.title || a.type) + '</span><span style="color:#94a3b8;">' + (a.time || '') + '</span></div>' +
-              '<div style="color:#e2e8f0;margin-top:2px;">' + (a.message || '') + '</div>' +
-            '</div>';
-          }).join('');
-        }
-      }
-    } catch (e) {}
-  }
-
-  window.markAdminAlertsRead = async function() {
-    var auth = window.getCmAuth();
-    if (!auth || !auth.token) return;
-    try {
-      await fetch('/api/admin/alerts/read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
-        body: JSON.stringify({ action: 'read' })
-      });
-      refreshAdminBadge();
-    } catch (e) {}
-  };
-
-  window.openCmAuthModal = function() {
-    var m = document.getElementById('cmAuthModal');
-    if (!m) return;
-    m.classList.add('active');
-    var auth = window.getCmAuth();
-    if (auth && auth.user) {
-      document.getElementById('cmAuthGuestView').style.display = 'none';
-      document.getElementById('cmAuthUserView').style.display = 'block';
-      document.getElementById('cmUserFullName').innerText = auth.user.name + (auth.user.role === 'admin' ? ' (Admin)' : '');
-      document.getElementById('cmUserMeta').innerText = (auth.user.phone || '') + ' • ' + (auth.user.email || '');
-      var admBox = document.getElementById('cmAdminBox');
-      if (admBox) {
-        admBox.style.display = (auth.user.role === 'admin') ? 'block' : 'none';
-        if (auth.user.role === 'admin') refreshAdminBadge();
-      }
-      loadUserOrders(auth.user.id);
-    } else {
-      document.getElementById('cmAuthGuestView').style.display = 'block';
-      document.getElementById('cmAuthUserView').style.display = 'none';
-    }
-  };
-
-  window.closeCmAuthModal = function() {
-    var m = document.getElementById('cmAuthModal');
-    if (m) m.classList.remove('active');
-  };
-
-  window.switchCmAuthTab = function(tab) {
-    document.getElementById('cmAuthErr').style.display = 'none';
-    if (tab === 'register') {
-      document.getElementById('cmTabLoginBtn').classList.remove('active');
-      document.getElementById('cmTabRegBtn').classList.add('active');
-      document.getElementById('cmLoginPane').style.display = 'none';
-      document.getElementById('cmRegPane').style.display = 'block';
-    } else {
-      document.getElementById('cmTabLoginBtn').classList.add('active');
-      document.getElementById('cmTabRegBtn').classList.remove('active');
-      document.getElementById('cmLoginPane').style.display = 'block';
-      document.getElementById('cmRegPane').style.display = 'none';
-    }
-  };
-
-  window.fillCmDemoAccount = function() {
-    document.getElementById('cmLoginIdent').value = 'demo@cloudmart.vn';
-    document.getElementById('cmLoginPass').value = '123456';
-  };
-
-  window.fillCmAdminAccount = function() {
-    document.getElementById('cmLoginIdent').value = 'admin@cloudmart.vn';
-    document.getElementById('cmLoginPass').value = 'admin123';
-  };
-
-  function showAuthErr(msg) {
-    var el = document.getElementById('cmAuthErr');
-    if (el) { el.innerText = msg; el.style.display = 'block'; }
-  }
-
-  window.submitCmLogin = async function() {
-    var ident = document.getElementById('cmLoginIdent').value.trim();
-    var pass = document.getElementById('cmLoginPass').value;
-    try {
-      var res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: ident, password: pass })
-      });
-      var data = await res.json();
-      if (!res.ok || !data.ok) { showAuthErr(data.error || 'Đăng nhập thất bại.'); return; }
-      localStorage.setItem('cloudmart_auth', JSON.stringify({ token: data.token, user: data.user }));
-      if (window.__cmForcePushState) window.__cmForcePushState();
-      window.__cmRefreshAuthUI();
-      window.openCmAuthModal();
-    } catch (e) { showAuthErr('Không kết nối được máy chủ.'); }
-  };
-
-  window.submitCmRegister = async function() {
-    var payload = {
-      name: document.getElementById('cmRegName').value.trim(),
-      phone: document.getElementById('cmRegPhone').value.trim(),
-      email: document.getElementById('cmRegEmail').value.trim(),
-      address: document.getElementById('cmRegAddr').value.trim(),
-      password: document.getElementById('cmRegPass').value
-    };
-    try {
-      var res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      var data = await res.json();
-      if (!res.ok || !data.ok) { showAuthErr(data.error || 'Đăng ký thất bại.'); return; }
-      localStorage.setItem('cloudmart_auth', JSON.stringify({ token: data.token, user: data.user }));
-      if (window.__cmForcePushState) window.__cmForcePushState();
-      window.__cmRefreshAuthUI();
-      window.openCmAuthModal();
-    } catch (e) { showAuthErr('Không kết nối được máy chủ.'); }
-  };
-
-  window.logoutCmAuth = async function() {
-    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
-    localStorage.removeItem('cloudmart_auth');
-    if (window.__cmForcePushState) window.__cmForcePushState();
-    window.__cmRefreshAuthUI();
-    window.closeCmAuthModal();
-  };
-
-  async function loadUserOrders(uid) {
-    var listEl = document.getElementById('cmUserOrdersList');
-    if (!listEl) return;
-    try {
-      var res = await fetch('/api/orders?userId=' + encodeURIComponent(uid), { cache: 'no-store' });
-      var data = await res.json();
-      var orders = (data && data.orders) ? data.orders : [];
-      if (orders.length === 0) {
-        listEl.innerHTML = '<div style="padding:1rem;text-align:center;color:#64748b;background:#f8fafc;border-radius:10px;">Bạn chưa có đơn hàng nào.</div>';
-        return;
-      }
-      var html = '';
-      orders.forEach(function(o) {
-        var itemNames = (o.items || []).map(function(it) { return it.name + ' x' + (it.qty || 1); }).join(', ');
-        html += '<div class="cm-order-item">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-            '<strong style="color:#7c3aed;">#' + o.code + '</strong>' +
-            '<span style="background:#ecfdf5;color:#059669;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;">' + (o.status || 'Đang xử lý') + '</span>' +
-          '</div>' +
-          '<div style="font-size:0.78rem;color:#334155;margin-bottom:3px;">' + (itemNames || 'Sản phẩm CloudMart') + '</div>' +
-          '<div style="display:flex;justify-content:space-between;font-size:0.78rem;color:#64748b;">' +
-            '<span>' + (o.date || '') + '</span>' +
-            '<strong style="color:#0f172a;">' + (o.finalTotal || '') + '</strong>' +
-          '</div>' +
-        '</div>';
-      });
-      listEl.innerHTML = html;
-    } catch (e) {
-      listEl.innerHTML = '<div style="color:#b91c1c;">Lỗi tải lịch sử đơn hàng.</div>';
-    }
-  }
-
-  document.addEventListener('DOMContentLoaded', mountNavAuthBtn);
-  if (document.readyState !== 'loading') mountNavAuthBtn();
-  setInterval(function() {
-    if (window.__cmIsAdmin && window.__cmIsAdmin()) refreshAdminBadge();
-  }, 4000);
-})();
-</script>
-"""
+    """Login button & Admin modal removed from public storefront; Admin has dedicated local :6443."""
+    return ""
 
 
 def get_sync_toast_script():

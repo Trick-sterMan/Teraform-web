@@ -6453,6 +6453,13 @@
             };
         }
 
+        window.__cmInventoryMap = window.__cmInventoryMap || {};
+
+        function getWarehouseStock(name) {
+            var rec = window.__cmInventoryMap[name];
+            return rec ? parseInt(rec.stock || 0, 10) : null;
+        }
+
         function addToCart(elementOrName) {
             var product;
             if (typeof elementOrName === 'string') {
@@ -6468,9 +6475,17 @@
             } else {
                 product = getProductDataFromCard(elementOrName);
             }
-            if (!product) return;
+            if (!product) return false;
 
             var cart = getCart();
+            var avail = getWarehouseStock(product.name);
+            var sameNameQty = cart.reduce(function(acc, it) {
+                return acc + (it.name === product.name ? (it.qty || 1) : 0);
+            }, 0);
+            if (avail !== null && sameNameQty + 1 > avail) {
+                showToast(avail <= 0 ? ('✕ "' + product.name + '" đã hết hàng trong kho!') : ('⚠️ "' + product.name + '" chỉ còn ' + avail + ' máy trong kho!'));
+                return false;
+            }
             var existing = cart.find(function(it) {
                 return it.name === product.name && it.color === product.color && it.storage === product.storage;
             });
@@ -6481,6 +6496,7 @@
             }
             saveCart(cart);
             showToast('✓ Đã thêm "' + product.name + '" (' + product.color + ') vào giỏ hàng!');
+            return true;
         }
 
         function _removed_unused(elementOrName) {
@@ -6514,19 +6530,7 @@
         }
 
         function buyNow(element) {
-            var product = getProductDataFromCard(element);
-            if (product) {
-                var cart = getCart();
-                var existing = cart.find(function(it) {
-                    return it.name === product.name && it.color === product.color && it.storage === product.storage;
-                });
-                if (existing) {
-                    existing.qty = (existing.qty || 1) + 1;
-                } else {
-                    cart.push(product);
-                }
-                saveCart(cart);
-            }
+            if (!addToCart(element)) return;
             window.location.href = '/checkout/';
         }
 
@@ -7293,6 +7297,16 @@
         function updateDrawerQty(idx, delta) {
             var cart = getCart();
             if (cart[idx]) {
+                if (delta > 0) {
+                    var avail = getWarehouseStock(cart[idx].name);
+                    var sameNameQty = cart.reduce(function(acc, it) {
+                        return acc + (it.name === cart[idx].name ? (it.qty || 1) : 0);
+                    }, 0);
+                    if (avail !== null && sameNameQty + delta > avail) {
+                        showToast('⚠️ Kho chỉ còn ' + avail + ' máy "' + cart[idx].name + '"!');
+                        return;
+                    }
+                }
                 cart[idx].qty = (cart[idx].qty || 1) + delta;
                 if (cart[idx].qty <= 0) {
                     cart.splice(idx, 1);
@@ -7461,6 +7475,7 @@
                 buyNow(card);
             };
 
+            refreshQuickViewStockUI(data.name);
             document.getElementById('quickViewModal').classList.add('active');
         }
 
@@ -7697,13 +7712,46 @@
             showToast('✓ Đã tải đơn hàng #' + matchedOrder.code);
         }
 
+        function refreshQuickViewStockUI(pName) {
+            var stEl = document.getElementById('qvStockStatus');
+            var addB = document.getElementById('qvBtnAdd');
+            var buyB = document.getElementById('qvBtnBuy');
+            if (!stEl || !pName) return;
+            var qty = getWarehouseStock(pName);
+            if (qty === null) {
+                stEl.innerText = '✓ Còn hàng sẵn tại kho TP.HCM & Hà Nội';
+                stEl.style.color = '#059669';
+                if (addB) { addB.disabled = false; addB.style.opacity = ''; }
+                if (buyB) { buyB.disabled = false; buyB.style.opacity = ''; }
+            } else if (qty <= 0) {
+                stEl.innerText = '✕ Đã hết hàng trong kho';
+                stEl.style.color = '#dc2626';
+                if (addB) { addB.disabled = true; addB.style.opacity = '0.5'; }
+                if (buyB) { buyB.disabled = true; buyB.style.opacity = '0.5'; }
+            } else if (qty <= 5) {
+                stEl.innerText = '⚠ Sắp hết — Chỉ còn ' + qty + ' máy tại kho';
+                stEl.style.color = '#b45309';
+                if (addB) { addB.disabled = false; addB.style.opacity = ''; }
+                if (buyB) { buyB.disabled = false; buyB.style.opacity = ''; }
+            } else {
+                stEl.innerText = '✓ Còn ' + qty + ' máy sẵn tại kho TP.HCM & Hà Nội';
+                stEl.style.color = '#059669';
+                if (addB) { addB.disabled = false; addB.style.opacity = ''; }
+                if (buyB) { buyB.disabled = false; buyB.style.opacity = ''; }
+            }
+        }
+
         // Đồng bộ tồn kho thời gian thực từ máy chủ (/api/inventory)
+        window.__cmLastInvTs = -1;
         async function syncLiveInventory() {
             try {
                 var res = await fetch('/api/inventory', { cache: 'no-store' });
                 if (!res.ok) return;
                 var data = await res.json();
+                if (data && data.updatedAt && data.updatedAt === window.__cmLastInvTs) return;
+                if (data && data.updatedAt) window.__cmLastInvTs = data.updatedAt;
                 var items = (data && data.items) ? data.items : {};
+                window.__cmInventoryMap = items;
                 document.querySelectorAll('.product-card').forEach(function(card) {
                     var nameEl = card.querySelector('.product-name');
                     var tagEl = card.querySelector('.stock-tag');
@@ -7745,6 +7793,11 @@
                         });
                     }
                 });
+                var qvModal = document.getElementById('quickViewModal');
+                if (qvModal && qvModal.classList.contains('active')) {
+                    var qvNameEl = document.getElementById('qvName');
+                    if (qvNameEl) refreshQuickViewStockUI(qvNameEl.innerText.trim());
+                }
             } catch (e) {}
         }
 
@@ -7753,7 +7806,11 @@
             updateWishlistBadges();
             setupQuickViewAskPrice();
             syncLiveInventory();
-            setInterval(syncLiveInventory, 5000);
+            setInterval(syncLiveInventory, 1500);
+            window.addEventListener('focus', syncLiveInventory);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) syncLiveInventory();
+            });
             setTimeout(populateChatDropdownAndCskhPriceTable, 300);
 
             var params = new URLSearchParams(window.location.search);
@@ -8459,7 +8516,7 @@
                     <tr><td>Trang bị / Tính năng:</td><td id="qvSpecCam">3 Camera 48MP Pro Fusion &amp; Selfie 18MP</td></tr>
                     <tr><td>Pin, Sạc &amp; Kết nối:</td><td id="qvSpecBattery">USB-C, Wi-Fi 7, sạc nhanh &amp; MagSafe 25W</td></tr>
                     <tr><td>Bảo hành:</td><td>12 Tháng chính hãng • 1 Đổi 1 trong 30 ngày</td></tr>
-                    <tr><td>Tình trạng kho:</td><td style="color: #059669;">✓ Còn hàng sẵn tại kho TP.HCM & Hà Nội</td></tr>
+                    <tr><td>Tình trạng kho:</td><td id="qvStockStatus" style="color: #059669;">✓ Còn hàng sẵn tại kho TP.HCM & Hà Nội</td></tr>
                 </table>
 
                 <div class="qv-actions">

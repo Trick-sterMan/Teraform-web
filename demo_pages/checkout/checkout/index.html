@@ -859,9 +859,41 @@
             return Number(num).toLocaleString('vi-VN') + ' ₫';
         }
 
+        window.__cmCheckoutInventory = window.__cmCheckoutInventory || {};
+
+        function getCheckoutStock(name) {
+            var rec = window.__cmCheckoutInventory[name];
+            return rec ? parseInt(rec.stock || 0, 10) : null;
+        }
+
+        window.__cmLastCheckoutInvTs = -1;
+        async function syncCheckoutInventory() {
+            try {
+                var res = await fetch('/api/inventory', { cache: 'no-store' });
+                if (!res.ok) return;
+                var data = await res.json();
+                if (data && data.updatedAt && data.updatedAt === window.__cmLastCheckoutInvTs) return;
+                if (data && data.updatedAt) window.__cmLastCheckoutInvTs = data.updatedAt;
+                if (data && data.items) {
+                    window.__cmCheckoutInventory = data.items;
+                    renderCart();
+                }
+            } catch (e) {}
+        }
+
         function updateItemQty(index, delta) {
             var cart = getCart();
             if (cart[index]) {
+                if (delta > 0) {
+                    var avail = getCheckoutStock(cart[index].name);
+                    var sameNameQty = cart.reduce(function(acc, it) {
+                        return acc + (it.name === cart[index].name ? (it.qty || 1) : 0);
+                    }, 0);
+                    if (avail !== null && sameNameQty + delta > avail) {
+                        showCheckoutToast('⚠️ Kho chỉ còn ' + avail + ' máy "' + cart[index].name + '"!');
+                        return;
+                    }
+                }
                 cart[index].qty = (cart[index].qty || 1) + delta;
                 if (cart[index].qty <= 0) {
                     var removedItem = cart.splice(index, 1)[0];
@@ -929,11 +961,26 @@
 
             var html = '';
             var subTotal = 0;
+            var hasStockIssue = false;
 
             cart.forEach(function(item, idx) {
                 var itemTotal = (item.price || 0) * (item.qty || 1);
                 subTotal += itemTotal;
                 var meta = (item.color || '') + (item.storage ? ' • ' + item.storage : '');
+                var stockAvail = getCheckoutStock(item.name);
+                var sameNameQty = cart.reduce(function(acc, x) { return acc + (x.name === item.name ? (x.qty || 1) : 0); }, 0);
+                var stockHint = '';
+                if (stockAvail !== null) {
+                    if (stockAvail <= 0) {
+                        hasStockIssue = true;
+                        stockHint = '<span style="color:#dc2626;font-weight:700;font-size:0.75rem;">• ✕ Hết hàng</span>';
+                    } else if (sameNameQty > stockAvail) {
+                        hasStockIssue = true;
+                        stockHint = '<span style="color:#dc2626;font-weight:700;font-size:0.75rem;">• ⚠ Vượt tồn kho (còn ' + stockAvail + ')</span>';
+                    } else {
+                        stockHint = '<span style="color:#059669;font-weight:600;font-size:0.75rem;">• Kho còn ' + stockAvail + '</span>';
+                    }
+                }
 
                 html += '<div class="cart-item">' +
                     '<div class="cart-thumb">' +
@@ -947,6 +994,7 @@
                             '<strong style="min-width: 16px; text-align: center;">' + (item.qty || 1) + '</strong>' +
                             '<button type="button" class="qty-btn" onclick="updateItemQty(' + idx + ', 1)" title="Tăng số lượng">+</button>' +
                             (meta ? '<span style="color: #64748b;">• ' + meta + '</span>' : '') +
+                            stockHint +
                             '<button type="button" onclick="removeItem(' + idx + ')" style="background: #fef2f2; border: 1px solid #fecaca; color: #ef4444; font-size: 0.72rem; font-weight: 700; border-radius: 4px; padding: 0.2rem 0.5rem; cursor: pointer; margin-left: auto;" title="Xóa món này khỏi đơn">✕ Xóa</button>' +
                         '</div>' +
                     '</div>' +
@@ -955,6 +1003,12 @@
             });
 
             listEl.innerHTML = html;
+
+            if (submitBtn && hasStockIssue) {
+                submitBtn.style.opacity = '0.5';
+                submitBtn.style.cursor = 'not-allowed';
+                submitBtn.title = 'Có sản phẩm hết hàng hoặc vượt quá tồn kho';
+            }
 
             var currentDiscount = (subTotal > 0) ? discount : 0;
             var finalTotal = Math.max(0, subTotal - currentDiscount);
@@ -1329,6 +1383,12 @@
 
         document.addEventListener('DOMContentLoaded', function() {
             renderCart();
+            syncCheckoutInventory();
+            setInterval(syncCheckoutInventory, 1500);
+            window.addEventListener('focus', syncCheckoutInventory);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) syncCheckoutInventory();
+            });
         });
     
         function openTrackingModal() {

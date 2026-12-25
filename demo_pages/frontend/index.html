@@ -1806,13 +1806,28 @@
             };
         }
 
+        window.__cmHomeInventory = window.__cmHomeInventory || {};
+
+        function getHomeAvailableStock(name) {
+            var rec = window.__cmHomeInventory[name];
+            return rec ? parseInt(rec.stock || 0, 10) : null;
+        }
+
         function addToCartHome(btn) {
             var prod = getHomeProductFromCard(btn);
-            if (!prod) return;
+            if (!prod) return false;
             var cart = getHomeCart();
             var existing = cart.find(function(item) {
                 return item.name === prod.name && item.color === prod.color && (item.storage || '') === (prod.storage || '');
             });
+            var avail = getHomeAvailableStock(prod.name);
+            var sameNameQty = cart.reduce(function(acc, it) {
+                return acc + (it.name === prod.name ? (it.qty || 1) : 0);
+            }, 0);
+            if (avail !== null && sameNameQty + 1 > avail) {
+                showHomeToast('⚠️ "' + prod.name + '" chỉ còn ' + avail + ' máy trong kho!');
+                return false;
+            }
             if (existing) {
                 existing.qty = (existing.qty || 1) + 1;
             } else {
@@ -1820,10 +1835,67 @@
             }
             saveHomeCart(cart);
             showHomeToast('Đã thêm <strong>' + prod.name + '</strong>' + (prod.storage ? ' (' + prod.storage + ')' : '') + ' vào giỏ hàng!');
+            return true;
+        }
+
+        window.__cmLastHomeInvTs = -1;
+        async function syncHomeInventory() {
+            try {
+                var res = await fetch('/api/inventory', { cache: 'no-store' });
+                if (!res.ok) return;
+                var data = await res.json();
+                if (data && data.updatedAt && data.updatedAt === window.__cmLastHomeInvTs) return;
+                if (data && data.updatedAt) window.__cmLastHomeInvTs = data.updatedAt;
+                var items = (data && data.items) ? data.items : {};
+                window.__cmHomeInventory = items;
+                document.querySelectorAll('.product-card').forEach(function(card) {
+                    var nameEl = card.querySelector('.product-name');
+                    if (!nameEl) return;
+                    var pName = nameEl.innerText.trim();
+                    var rec = items[pName];
+                    if (!rec) return;
+                    var qty = parseInt(rec.stock || 0, 10);
+                    var pill = card.querySelector('.home-stock-pill');
+                    if (!pill) {
+                        pill = document.createElement('div');
+                        pill.className = 'home-stock-pill';
+                        pill.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:800;padding:0.2rem 0.55rem;border-radius:999px;margin-bottom:0.55rem;width:fit-content;';
+                        var priceRow = card.querySelector('.price-row');
+                        if (priceRow && priceRow.parentNode) {
+                            priceRow.parentNode.insertBefore(pill, priceRow);
+                        }
+                    }
+                    if (qty <= 0) {
+                        pill.innerText = '✕ Hết hàng trong kho';
+                        pill.style.background = '#fef2f2';
+                        pill.style.color = '#dc2626';
+                        pill.style.border = '1px solid #fecaca';
+                        card.querySelectorAll('.btn-cart-mini, .btn-buy-now').forEach(function(b) {
+                            b.disabled = true; b.style.opacity = '0.5'; b.style.cursor = 'not-allowed';
+                        });
+                    } else if (qty <= 5) {
+                        pill.innerText = '⚠ Chỉ còn ' + qty + ' máy trong kho';
+                        pill.style.background = '#fffbeb';
+                        pill.style.color = '#b45309';
+                        pill.style.border = '1px solid #fde68a';
+                        card.querySelectorAll('.btn-cart-mini, .btn-buy-now').forEach(function(b) {
+                            b.disabled = false; b.style.opacity = ''; b.style.cursor = 'pointer';
+                        });
+                    } else {
+                        pill.innerText = '✓ Còn ' + qty + ' máy trong kho';
+                        pill.style.background = '#ecfdf5';
+                        pill.style.color = '#059669';
+                        pill.style.border = '1px solid #a7f3d0';
+                        card.querySelectorAll('.btn-cart-mini, .btn-buy-now').forEach(function(b) {
+                            b.disabled = false; b.style.opacity = ''; b.style.cursor = 'pointer';
+                        });
+                    }
+                });
+            } catch (e) {}
         }
 
         function buyNowHome(btn) {
-            addToCartHome(btn);
+            if (!addToCartHome(btn)) return;
             window.location.href = '/checkout/';
         }
 
@@ -2076,6 +2148,12 @@
         });
 
         document.addEventListener('DOMContentLoaded', function() {
+            syncHomeInventory();
+            setInterval(syncHomeInventory, 1500);
+            window.addEventListener('focus', syncHomeInventory);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) syncHomeInventory();
+            });
             var inp = document.getElementById('homeSearchInput');
             if (inp) {
                 inp.value = '';

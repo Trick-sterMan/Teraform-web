@@ -845,10 +845,15 @@
 
         document.addEventListener('DOMContentLoaded', function() {
             initAdminPage();
-            setInterval(function() {
+            function tickAdmin() {
                 var auth = getAuthObj();
                 if (auth && auth.user && auth.user.role === 'admin') fetchAdminOverview();
-            }, 2500);
+            }
+            setInterval(tickAdmin, 1500);
+            window.addEventListener('focus', tickAdmin);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) tickAdmin();
+            });
         });
     </script>
 </body>
